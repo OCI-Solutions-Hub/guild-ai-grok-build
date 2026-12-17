@@ -16,6 +16,8 @@ import pytest
 
 from scripts import oci_models
 
+from .integration.conftest import Grok
+
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -311,6 +313,12 @@ def test_no_secret_identifier_or_personal_path_is_in_the_repository():
             if match:
                 found.append(f"{path.relative_to(REPO)}: {what}: {match.group(0)[:24]}…")
     assert not found, "\n".join(found)
+
+
+def test_a_failing_integration_test_cannot_print_the_key():
+    """pytest prints the fixtures of a failed test. The one that holds the key must not show it."""
+    shown = repr(Grok("grok", Path("home"), "sk-not-a-real-key", {"TOKEN": "not-a-real-token"}))
+    assert "not-a-real" not in shown, shown
 
 
 def test_no_agent_tool_folder_is_in_the_repository():
