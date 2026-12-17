@@ -314,3 +314,18 @@ def test_the_readme_and_the_licence_carry_what_the_pipeline_checks_for():
     """The 'Standard files' job of the pipeline; checked here so `make ci` fails first."""
     assert re.search(r"^## Disclaimer", (REPO / "README.md").read_text(), re.MULTILINE | re.IGNORECASE)
     assert "Universal Permissive License" in (REPO / "LICENSE.txt").read_text()
+
+
+def test_the_keywords_name_oracle_and_nothing_generic():
+    """Keywords decide when Grok Build suggests the plugin. The catalogue sends back generic
+    ones such as 'mcp' or 'generative ai': they would suggest it on requests that are not about OCI."""
+    keywords = json.loads((REPO / ".grok-plugin" / "plugin.json").read_text())["keywords"]
+    assert keywords
+    assert all(re.search(r"\b(oracle|oci)\b", word) for word in keywords), keywords
+
+
+def test_the_plugin_has_no_hooks_and_runs_nothing_at_install_time():
+    """What the README tells a reviewer of the catalogue."""
+    for manifest in (".grok-plugin/plugin.json", ".cursor-plugin/plugin.json"):
+        assert "hooks" not in json.loads((REPO / manifest).read_text())
+    assert not (REPO / "hooks").exists()

@@ -89,6 +89,19 @@ command and wait for a yes before anything that creates, changes or deletes; Gro
 own permission prompts apply as well. If you run Grok Build with `--sandbox`, the servers
 need a sandbox profile: [docs/plugin.md](docs/plugin.md#with-a-sandbox).
 
+### What the plugin connects to
+
+Stated in full, because a plugin runs on your machine:
+
+| What | Connects to | With |
+|---|---|---|
+| `uvx`, first start of each server | PyPI, to download the two pinned Oracle packages | nothing |
+| `oci-pricing` | Oracle's public price list, `apexapps.oracle.com` | nothing |
+| `oci-api` | The OCI API endpoints your commands address, through the OCI CLI | your OCI CLI profile |
+
+The plugin has no hooks, runs nothing at install time and sends no telemetry. `oci-api` runs
+`oci` commands and nothing else, and keeps an audit log of them in `~/.oci-api-mcp-server/`.
+
 ## What this does not cover
 
 - **OCI models in the desktop app** (the former Cursor editor). Its own-key list is OpenAI,
