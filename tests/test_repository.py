@@ -303,3 +303,14 @@ def test_no_secret_identifier_or_personal_path_is_in_the_repository():
 def test_no_agent_tool_folder_is_in_the_repository():
     names = {path.relative_to(REPO).parts[0] for path in tracked_files()}
     assert not names & {".claude", ".cursor", ".grok", "CLAUDE.md", "AGENTS.md"}
+
+
+@pytest.mark.parametrize("name", ["README.md", "LICENSE.txt", "SECURITY.md", "CONTRIBUTING.md", ".github/CODEOWNERS"])
+def test_the_files_the_pipeline_requires_of_every_repository_are_here(name):
+    assert (REPO / name).read_text().strip()
+
+
+def test_the_readme_and_the_licence_carry_what_the_pipeline_checks_for():
+    """The 'Standard files' job of the pipeline; checked here so `make ci` fails first."""
+    assert re.search(r"^## Disclaimer", (REPO / "README.md").read_text(), re.MULTILINE | re.IGNORECASE)
+    assert "Universal Permissive License" in (REPO / "LICENSE.txt").read_text()
