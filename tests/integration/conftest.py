@@ -1,0 +1,223 @@
+"""What the integration tests share. They drive the real `grok` command against OCI Generative
+AI, in a home folder made for the run, so nothing of the developer's own Grok Build, Claude or
+Cursor settings is read and nothing of theirs is changed.
+
+They run when `grok` is installed and OCI_GENAI_API_KEY is set, and are skipped otherwise:
+
+    OCI_GENAI_API_KEY=... make integration
+
+    OCI_GENAI_REGION          the region of the key (default us-chicago-1)
+    GROK_BIN                  the grok command to test (default: the one on the PATH)
+    GROK_BUILD_TEST_MODEL     the catalogue model that drives the plugin tests (default oci-gpt-5-2)
+    GROK_BUILD_TEST_OCI_PROFILE  an OCI CLI profile with a valid session or key: also run the
+                              one test that calls OCI with it (a read-only `iam region list`)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent.parent
+SCRIPTS = REPO / "scripts"
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if Path(str(item.fspath)).parent == Path(__file__).parent:
+            item.add_marker(pytest.mark.integration)
+
+
+@dataclass
+class Run:
+    """One finished `grok` command."""
+
+    returncode: int
+    stdout: str
+    stderr: str
+
+    def json(self) -> dict:
+        try:
+            return json.loads(self.stdout)
+        except ValueError:
+            pytest.fail(f"grok did not print JSON (exit {self.returncode}).\nstdout: {self.stdout[:2000]}\nstderr: {self.stderr[-2000:]}")
+
+    def events(self) -> list[dict]:
+        """The events of `--output-format streaming-json`."""
+        events = []
+        for line in self.stdout.splitlines():
+            try:
+                events.append(json.loads(line))
+            except ValueError:
+                continue
+        return events
+
+    def text(self) -> str:
+        return "".join(event.get("data", "") for event in self.events() if event.get("type") == "text")
+
+    def tool_results(self) -> list[dict]:
+        """The raw output of every tool call that completed."""
+        return [
+            event["rawOutput"]
+            for event in self.events()
+            if event.get("type") == "tool_call_update" and event.get("status") == "completed" and isinstance(event.get("rawOutput"), dict)
+        ]
+
+    def tool_inputs(self) -> list[dict]:
+        return [event.get("rawInput") or {} for event in self.events() if event.get("type") == "tool_call"]
+
+    def mcp_results(self, server: str, tool: str) -> list[str]:
+        """What an MCP tool answered, each time it was called and answered without an error."""
+        return [
+            result["output"]["OkayOutput"]
+            for result in self.tool_results()
+            if result.get("type") == "MCP"
+            and result.get("server_name") == server
+            and result.get("tool_name") == tool
+            and "OkayOutput" in result.get("output", {})
+        ]
+
+    def describe(self) -> str:
+        return f"exit {self.returncode}\nanswer: {self.text()[:1500]}\ntool calls: {json.dumps(self.tool_inputs())[:1500]}\nstderr: {self.stderr[-1500:]}"
+
+
+@dataclass
+class Grok:
+    """The grok command, with a home folder of its own and a clean environment."""
+
+    binary: str
+    home: Path
+    key: str
+    extra_env: dict
+
+    def environment(self) -> dict:
+        path = [str(Path(self.binary).parent)]
+        uvx = shutil.which("uvx")
+        if uvx:
+            path.append(str(Path(uvx).parent))
+        environment = {
+            "HOME": str(self.home),
+            "PATH": os.pathsep.join([*path, str(Path(sys.executable).parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
+            "TERM": "xterm-256color",
+            "OCI_GENAI_API_KEY": self.key,
+        }
+        environment.update(self.extra_env)
+        return environment
+
+    def __call__(self, *arguments: str, cwd: Path | None = None, timeout: int = 300) -> Run:
+        try:
+            done = subprocess.run(
+                [self.binary, *arguments],
+                check=False,
+                capture_output=True,
+                text=True,
+                cwd=cwd or self.home,
+                env=self.environment(),
+                stdin=subprocess.DEVNULL,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as expired:
+            pytest.fail(f"grok {' '.join(arguments)[:200]} did not finish within {timeout} seconds.\n{(expired.stderr or b'')[-1500:]!r}")
+        return Run(done.returncode, done.stdout, done.stderr)
+
+    def ask(self, prompt: str, model: str, cwd: Path, *, sandbox: str = "workspace", stream: bool = False, turns: int = 10) -> Run:
+        """One prompt without a person present: every tool call is approved, inside a sandbox."""
+        cwd.mkdir(parents=True, exist_ok=True)
+        output = "streaming-json" if stream else "json"
+        return self(
+            "-p", prompt, "-m", model, "--yolo", "--sandbox", sandbox, "--max-turns", str(turns), "--output-format", output, cwd=cwd
+        )
+
+
+@pytest.fixture(scope="session")
+def grok_binary() -> str:
+    binary = os.environ.get("GROK_BIN") or shutil.which("grok")
+    if not binary:
+        pytest.skip("grok is not installed (https://x.ai/cli), and GROK_BIN is not set")
+    return binary
+
+
+@pytest.fixture(scope="session")
+def key() -> str:
+    value = os.environ.get("OCI_GENAI_API_KEY")
+    if not value:
+        pytest.skip("OCI_GENAI_API_KEY is not set")
+    return value
+
+
+@pytest.fixture(scope="session")
+def region() -> str:
+    return os.environ.get("OCI_GENAI_REGION", "us-chicago-1")
+
+
+def new_home(folder: Path) -> Path:
+    """A home folder whose Grok Build sends no telemetry and does not update itself mid-test."""
+    (folder / ".grok").mkdir(parents=True)
+    (folder / ".grok" / "config.toml").write_text("[cli]\nauto_update = false\n\n[features]\ntelemetry = false\n")
+    return folder
+
+
+def shared_uv_cache() -> dict:
+    """The developer's own uv cache, so a run does not download the MCP servers again."""
+    if not shutil.which("uv"):
+        return {}
+    cache = subprocess.run(["uv", "cache", "dir"], check=False, capture_output=True, text=True).stdout.strip()
+    return {"UV_CACHE_DIR": cache} if cache else {}
+
+
+@pytest.fixture(scope="session")
+def grok(grok_binary, key, region, tmp_path_factory) -> Grok:
+    """grok with the models of the catalogue, added the way the README says, and no xAI sign-in."""
+    home = new_home(tmp_path_factory.mktemp("home"))
+    config = home / ".grok" / "config.toml"
+    added = subprocess.run(
+        [sys.executable, str(SCRIPTS / "oci_models.py"), "add", "--region", region, "--config", str(config), "--no-verify"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert added.returncode == 0, added.stderr
+    return Grok(grok_binary, home, key, shared_uv_cache())
+
+
+@pytest.fixture(scope="session")
+def plugin_source(tmp_path_factory) -> Path:
+    """The files git has or would add, copied out: the plugin as a clone of the repository gives it."""
+    source = tmp_path_factory.mktemp("plugin") / "guild-ai-grok-build"
+    listed = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"], check=True, capture_output=True, text=True, cwd=REPO
+    )
+    for name in listed.stdout.splitlines():
+        if (REPO / name).is_file():
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / name, source / name)
+    return source
+
+
+@pytest.fixture(scope="session")
+def grok_with_plugin(grok, plugin_source) -> Grok:
+    """grok with the plugin installed from the copy, and its MCP servers prepared as the README says."""
+    if not shutil.which("uvx"):
+        pytest.skip("uvx is not installed (https://docs.astral.sh/uv/): the plugin's MCP servers need it")
+    prepared = subprocess.run(
+        [str(plugin_source / "scripts" / "prepare-mcp-servers.sh")], check=False, capture_output=True, text=True, env=grok.environment()
+    )
+    assert prepared.returncode == 0, prepared.stderr
+    profile = prepared.stdout.split("[profiles.oci]", 1)[1]
+    (grok.home / ".grok" / "sandbox.toml").write_text("[profiles.oci]" + profile)
+    installed = grok("plugin", "install", str(plugin_source), "--trust")
+    assert installed.returncode == 0, installed.stderr + installed.stdout
+    return grok
+
+
+@pytest.fixture(scope="session")
+def driver() -> str:
+    """The catalogue model that drives the tests of the plugin."""
+    return os.environ.get("GROK_BUILD_TEST_MODEL", "oci-gpt-5-2")
