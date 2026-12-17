@@ -7,6 +7,7 @@
   "homepage": "https://github.com/OCI-Solutions-Hub/guild-ai-grok-build",
   "repository": "https://github.com/OCI-Solutions-Hub/guild-ai-grok-build",
   "license": "UPL-1.0",
+  "logo": "assets/logo.png",
   "keywords": ["oracle", "oci", "oracle cloud", "oracle cloud infrastructure", "oci generative ai"],
   "category": "integrations",
   "tags": ["oracle", "oci", "mcp"],
