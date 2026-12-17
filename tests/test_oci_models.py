@@ -437,6 +437,186 @@ def test_a_folder_that_cannot_be_written_is_an_error_message_not_a_traceback(tmp
     assert "Traceback" not in done.stderr
 
 
+# --- a model on a dedicated AI cluster ---------------------------------------------------------
+
+# Made up: the shape of an endpoint's identifier, and too short to be a real one.
+ENDPOINT = "ocid1.generativeaiendpoint.oc1.us-chicago-1.amaaaaaaexample"
+ELSEWHERE = "ocid1.generativeaiendpoint.oc1.eu-frankfurt-1.amaaaaaaexample"
+
+
+def test_a_dedicated_model_is_a_table_of_our_provider_that_names_the_endpoint(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(USER_CONFIG)
+    done = run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}", "--dedicated-context-window", "32000")
+    assert done.returncode == 0, done.stderr
+    assert "oci-qwen" in done.stdout
+
+    parsed = tomllib.loads(config.read_text())
+    assert parsed["model"]["oci-qwen"] == {
+        "model": ENDPOINT,
+        "model_provider": "oci",
+        "name": "oci-qwen (OCI dedicated)",
+        "api_backend": "chat_completions",
+        "context_window": 32000,
+    }
+    # The catalogue is all there, and the rest of the file is what it was.
+    assert set(oci_models.catalog_models()) < set(ours(parsed)["models"])
+    assert without_ours(parsed) == tomllib.loads(USER_CONFIG)
+
+
+def test_adding_again_keeps_the_dedicated_models_and_changes_nothing(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(USER_CONFIG)
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}", "--dedicated", f"oci-llama={ENDPOINT}")
+    first = config.read_text()
+    for arguments in ([], ["--dedicated", f"oci-qwen={ENDPOINT}"]):
+        done = run("add", "--config", str(config), *arguments)
+        assert done.returncode == 0, done.stderr
+        assert "nothing to change" in done.stdout
+        assert config.read_text() == first
+    assert list(oci_models.dedicated_models(first)) == ["oci-qwen", "oci-llama"]
+
+
+def test_naming_a_dedicated_model_again_replaces_it(tmp_path):
+    config = tmp_path / "config.toml"
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+    other = ENDPOINT.replace("example", "another")
+    done = run("add", "--config", str(config), "--dedicated", f"oci-qwen={other}", "--dedicated-context-window", "64000")
+    assert done.returncode == 0, done.stderr
+    table = tomllib.loads(config.read_text())["model"]["oci-qwen"]
+    assert (table["model"], table["context_window"]) == (other, 64000)
+
+
+def test_what_a_person_changed_in_a_dedicated_model_survives_the_next_add(tmp_path):
+    """Grok Build rewrites the file, and a person may raise the context window: the table is kept
+    as it is found, not written again from the defaults."""
+    config = tmp_path / "config.toml"
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+    rewritten = (
+        config.read_text()
+        .replace('name = "oci-qwen (OCI dedicated)"\n', "name = 'My Qwen'\n")
+        .replace("[model.oci-qwen]", '[model."oci-qwen"]')
+    )
+    rewritten += "\n[model.oci-qwen.extra]\nnote = 1\n\n[cli]\nauto_update = false\n"
+    config.write_text(rewritten)
+
+    done = run("add", "--config", str(config))
+    assert done.returncode == 0, done.stderr
+    parsed = tomllib.loads(config.read_text())
+    assert parsed["model"]["oci-qwen"]["name"] == "My Qwen"
+    assert parsed["model"]["oci-qwen"]["extra"] == {"note": 1}
+    assert parsed["cli"] == {"auto_update": False}
+    once = config.read_text()
+    run("add", "--config", str(config))
+    assert config.read_text() == once
+
+
+def test_removing_one_dedicated_model_leaves_the_others_and_the_catalogue(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(USER_CONFIG)
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+    with_one = config.read_text()
+    run("add", "--config", str(config), "--dedicated", f"oci-llama={ENDPOINT}")
+
+    done = run("remove", "--config", str(config), "--dedicated", "oci-llama")
+    assert done.returncode == 0, done.stderr
+    assert config.read_text() == with_one
+
+    done = run("remove", "--config", str(config))
+    assert done.returncode == 0, done.stderr
+    assert config.read_text() == USER_CONFIG
+
+
+def test_removing_a_dedicated_model_that_is_not_there_says_which_are(tmp_path):
+    config = tmp_path / "config.toml"
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+    before = config.read_text()
+    for name in ("oci-nope", "oci-gpt-5-5"):  # the second is there, but it is not a dedicated model
+        done = run("remove", "--config", str(config), "--dedicated", name)
+        assert done.returncode == 1
+        assert name in done.stderr and "oci-qwen" in done.stderr
+        assert config.read_text() == before
+
+
+@pytest.mark.parametrize(
+    ("value", "said"),
+    [
+        ("oci-qwen", "NAME=ENDPOINT_OCID"),
+        (f"={ENDPOINT}", "NAME=ENDPOINT_OCID"),
+        (f"my model={ENDPOINT}", "NAME=ENDPOINT_OCID"),
+        (f'a"]\nx=1\n[b={ENDPOINT}', "NAME=ENDPOINT_OCID"),
+        ("oci-qwen=openai.gpt-5.5", "not the identifier of a Generative AI endpoint"),
+        ("oci-qwen=ocid1.generativeaimodel.oc1.us-chicago-1.amaaaaaaexample", "not the identifier of a Generative AI endpoint"),
+        (f'oci-qwen={ENDPOINT}"\nenv_key = "X', "not the identifier of a Generative AI endpoint"),
+        (f"oci-gpt-5-5={ENDPOINT}", "is a model of the catalogue"),
+        (f"acme-large={ENDPOINT}", "is not one of ours"),
+        (f"oci-qwen={ELSEWHERE}", "--region eu-frankfurt-1"),
+    ],
+)
+def test_a_dedicated_model_that_cannot_work_is_refused_and_nothing_is_written(tmp_path, value, said):
+    config = tmp_path / "config.toml"
+    config.write_text(USER_CONFIG)
+    done = run("add", "--config", str(config), "--dedicated", value)
+    assert done.returncode == 1
+    assert said in done.stderr
+    assert config.read_text() == USER_CONFIG
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["config.toml"]
+
+
+def test_the_same_dedicated_name_twice_is_refused(tmp_path):
+    config = tmp_path / "config.toml"
+    done = run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}", "--dedicated", f"oci-qwen={ENDPOINT}")
+    assert done.returncode == 1
+    assert "twice" in done.stderr
+    assert not config.exists()
+
+
+def test_a_context_window_that_is_not_one_is_refused(tmp_path):
+    config = tmp_path / "config.toml"
+    done = run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}", "--dedicated-context-window", "0")
+    assert done.returncode == 1
+    assert "context window" in done.stderr
+    assert not config.exists()
+
+
+def test_another_region_is_refused_while_a_dedicated_model_of_this_one_is_there(tmp_path):
+    """The provider has one endpoint, so the dedicated model would stop working. It is the
+    person's to take out; the script does not drop it for them."""
+    config = tmp_path / "config.toml"
+    run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+    before = config.read_text()
+    done = run("add", "--config", str(config), "--region", "eu-frankfurt-1")
+    assert done.returncode == 1
+    assert "remove --dedicated oci-qwen" in done.stderr
+    assert config.read_text() == before
+
+    # Named again with an endpoint of the new region, it moves with the rest.
+    done = run("add", "--config", str(config), "--region", "eu-frankfurt-1", "--dedicated", f"oci-qwen={ELSEWHERE}")
+    assert done.returncode == 0, done.stderr
+    parsed = tomllib.loads(config.read_text())
+    assert parsed["model"]["oci-qwen"]["model"] == ELSEWHERE
+    assert "eu-frankfurt-1" in parsed["model_providers"]["oci"]["base_url"]
+
+
+def test_show_prints_a_dedicated_model_too_and_writes_nothing(tmp_path):
+    done = run("show", "--dedicated", f"oci-qwen={ENDPOINT}", env={"GROK_HOME": str(tmp_path)})
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith(block())
+    assert tomllib.loads(done.stdout)["model"]["oci-qwen"]["model"] == ENDPOINT
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_dedicated_model_keeps_windows_line_endings(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_bytes(USER_CONFIG.replace("\n", "\r\n").encode())
+    for _ in range(2):
+        done = run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
+        assert done.returncode == 0, done.stderr
+    written = config.read_bytes().decode()
+    assert "\n" not in written.replace("\r\n", "")
+    assert tomllib.loads(written)["model"]["oci-qwen"]["model"] == ENDPOINT
+
+
 # --- checking the result with grok -------------------------------------------------------------
 
 
@@ -496,6 +676,22 @@ def test_the_file_is_put_back_when_grok_does_not_list_the_models(tmp_path):
     assert config.read_text() == USER_CONFIG
 
 
+def test_grok_is_asked_for_the_dedicated_models_too(tmp_path):
+    env = fake_grok(tmp_path, LISTS_MODELS)
+    done = run("add", "--dedicated", f"oci-qwen={ENDPOINT}", env=env)
+    assert done.returncode == 0, done.stderr
+    assert "written, and Grok Build loads it" in done.stdout
+
+    # A grok that does not list it: the file goes back to what it was.
+    config = Path(env["GROK_HOME"]) / "config.toml"
+    before = config.read_text()
+    standin(tmp_path / "bin", "grok", FAKE_GROK + LISTS_MODELS.replace("print(", 'name == "oci-llama" or print('))
+    done = run("add", "--dedicated", f"oci-llama={ENDPOINT}", env=env)
+    assert done.returncode == 1
+    assert "was put back as it was" in done.stderr
+    assert config.read_text() == before
+
+
 def test_a_grok_that_already_fails_does_not_block_the_change(tmp_path):
     """Without a working grok before the change there is nothing to compare the result with."""
     env = fake_grok(tmp_path, "sys.exit(1)\n")
@@ -544,3 +740,18 @@ def test_it_runs_on_python_3_9_which_has_no_tomllib(tmp_path):
         done = subprocess.run([*old_pythons()[0], str(SCRIPT), *arguments], check=False, capture_output=True, text=True, env=environment)
         assert done.returncode == 0, done.stderr
     assert config.read_text() == oci_models.merge(USER_CONFIG, block())
+
+
+@pytest.mark.skipif(not old_pythons(), reason="no Python 3.9 on this machine, and no uv to get one")
+def test_dedicated_models_on_python_3_9(tmp_path):
+    config = tmp_path / "config.toml"
+    environment = {**os.environ, "GROK_HOME": str(tmp_path / "unused")}
+    steps = (
+        ["add", "--config", str(config), "--no-verify", "--dedicated", f"oci-qwen={ENDPOINT}"],
+        ["add", "--config", str(config), "--no-verify"],
+        ["remove", "--config", str(config), "--no-verify", "--dedicated", "oci-qwen"],
+    )
+    for arguments in steps:
+        done = subprocess.run([*old_pythons()[0], str(SCRIPT), *arguments], check=False, capture_output=True, text=True, env=environment)
+        assert done.returncode == 0, done.stderr
+    assert config.read_text() == block()

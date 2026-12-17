@@ -51,6 +51,47 @@ In testing, two `[model_providers]` entries that shared the endpoint, one for ea
 sent every model to `responses`. The catalogue has one provider and names the protocol on
 each model.
 
+## A model on a dedicated AI cluster
+
+A model you host yourself on a dedicated AI cluster, an open-weight model you imported or a
+base model, is served by the same endpoint. Its model name is the OCID of the cluster's
+endpoint, which the Console shows under Analytics & AI, Generative AI, Endpoints.
+
+```bash
+python3 scripts/oci_models.py add --region us-chicago-1 \
+    --dedicated oci-qwen=ocid1.generativeaiendpoint.oc1.us-chicago-1.<unique part>
+
+grok -m oci-qwen
+```
+
+- `oci-qwen` is the name you choose for it in Grok Build. Give `--dedicated` once per endpoint.
+- The endpoint, the on-demand models and the API key share one region. The script reads the
+  region from the OCID and refuses one that differs from `--region`.
+- `add` keeps the dedicated models added before, as they are in the file, so a display name or
+  a context window you changed by hand stays. Naming one again replaces it.
+- `--dedicated-context-window 32000` sets the window of the models named in that command. The
+  default is 128,000: lower it if your model's window is smaller, or a long session fails
+  where it should have been compacted.
+- `python3 scripts/oci_models.py remove --dedicated oci-qwen` takes out that one model, and
+  `remove` without it takes out everything the script added.
+
+What was measured, on 17 December 2026 in `us-chicago-1`, with one imported open-weight model
+of the Qwen family on a one-unit A100 hosting cluster:
+
+| | Result |
+|---|---|
+| The coding task through the real `grok` command, `chat_completions` | Works: the file was written, run and its output reported, in three model calls |
+| The same on `responses` | `404 Authorization failed or requested resource not found`, with an API key. The script writes `chat_completions` |
+| The API key | The key that ran the on-demand models reached the endpoint, in the same tenancy, with nothing added |
+| A key of another tenancy | `404 Authorization failed or requested resource not found`: the same answer as a wrong OCID |
+
+One model on one cluster is not every model. Whether yours works with Grok Build depends on
+its chat template and its tool calling: the on-demand Llama models in the table above answer
+a plain request and still fail here. Try the coding task before you rely on it:
+`grok -m oci-qwen -p "Create hello.py that prints 5, run it, tell me the output" --yolo --sandbox workspace`.
+`make integration` runs that task for you when `GROK_BUILD_TEST_DEDICATED_ENDPOINT` holds
+the OCID: see [testing.md](testing.md#integration-tests).
+
 ## The API key
 
 Grok Build sends the key as a bearer token, so it needs an **OCI Generative AI API key**, not
@@ -99,7 +140,8 @@ differs by region.
    `grok -m oci-my-model -p "Create hello.py that prints 5, run it, tell me the output" --yolo --sandbox workspace`
 
 A model table that says `model_provider = "oci"` belongs to `scripts/oci_models.py`: the next
-`add` replaces it with the catalogue. To keep a model, propose it for the catalogue
+`add` replaces it with the catalogue, unless its `model` is the OCID of an endpoint
+([a dedicated model](#a-model-on-a-dedicated-ai-cluster), which `add` keeps). To keep a model, propose it for the catalogue
 (`config/oci-models.toml`, a row in the table above and it is covered by the integration
 tests automatically), or give it its own `base_url` and `env_key` instead of the provider.
 
