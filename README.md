@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" width="96" alt="Oracle">
+<img src="docs/images/oracle-logo.png" width="120" alt="Oracle">
 
 # Oracle Cloud Infrastructure for Grok Build
 
@@ -15,7 +15,7 @@ Ask about your cloud, price it, and run the agent on models hosted by OCI Genera
 
 </div>
 
-https://github.com/user-attachments/assets/fc116676-8098-4db0-86e3-3ab8b7587ebf
+https://github.com/user-attachments/assets/bc5512af-3cb0-47be-b4d4-66b7b50a7576
 
 ## What you get
 
@@ -34,7 +34,8 @@ You need [`uv`](https://docs.astral.sh/uv/) for the plugin. Pick where you use G
 ### Desktop app
 
 ```bash
-git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git ~/.cursor/plugins/local/oci
+git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git \
+    ~/.cursor/plugins/local/oci
 ~/.cursor/plugins/local/oci/scripts/prepare-mcp-servers.sh
 ```
 
@@ -54,8 +55,8 @@ scripts/prepare-mcp-servers.sh
 grok mcp doctor
 ```
 
-`grok mcp doctor` ends with `Found 2 healthy, 0 failing.` On Windows the second command is
-`python scripts\prepare_mcp_servers.py`.
+`grok mcp doctor` ends with `Found 2 healthy, 0 failing.` On Windows, run
+`python scripts\prepare_mcp_servers.py` in place of the `.sh` script.
 
 ### Models hosted by OCI, in the terminal
 
@@ -72,7 +73,7 @@ grok -m oci-gpt-5-5
 `grok models` lists them; `/model oci-gpt-5-5` switches inside a session. No xAI sign-in is
 needed, and requests go straight from your machine to the OCI endpoint of your region.
 
-https://github.com/user-attachments/assets/ef91935c-876b-4e81-912d-82de1c94ac6b
+https://github.com/user-attachments/assets/42ad89c6-58f0-4ff2-b3b2-fe9b69a53774
 
 ## What you can ask
 
