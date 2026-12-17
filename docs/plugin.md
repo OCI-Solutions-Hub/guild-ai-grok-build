@@ -84,6 +84,20 @@ creates when the folder does not exist yet.
 
 Without `--sandbox` (the default) none of this applies.
 
+### On Ubuntu
+
+On Ubuntu 23.10 and later, `grok --sandbox` with any profile ends at once with
+
+```
+bwrap: setting up uid map: Permission denied
+```
+
+This is not about the plugin. Grok Build's sandbox on Linux is bubblewrap, and these Ubuntu
+versions refuse a program an unprivileged user namespace unless an AppArmor profile allows
+it; a stock Ubuntu 24.04 desktop has none for `bwrap`. Check with `bwrap --ro-bind / / true`.
+Allowing it is an administrator's decision for the machine; until then, run `grok` without
+`--sandbox`, where the models and the plugin work as described.
+
 ## Updating
 
 Pull the repository and install again:

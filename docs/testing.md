@@ -63,6 +63,11 @@ tool call approved, inside Grok Build's sandbox, in a temporary folder.
 | The API server uses the profile named in the environment | `OCI_CONFIG_PROFILE` reaches the server though the plugin passes nothing: a made-up OCI configuration and a profile that is not in it, no credentials |
 | An OCI model runs a read-only OCI command | Only with `GROK_BUILD_TEST_OCI_PROFILE=<profile>`: `iam region list` with that profile |
 
+Where Grok Build's sandbox cannot start (a stock Ubuntu 24.04: see
+[plugin.md](plugin.md#on-ubuntu)), the suite runs the same tests without it, skips the one
+test that is about the sandbox, and says so in the first lines of its output.
+`GROK_BUILD_TEST_SANDBOX=on` or `off` overrides what it finds.
+
 Settings: `OCI_GENAI_REGION` (default `us-chicago-1`), `GROK_BIN` (default: `grok` on the
 PATH), `GROK_BUILD_TEST_MODEL` (the model that drives the plugin tests, default
 `oci-gpt-5-2`).
@@ -75,7 +80,8 @@ a failure before you rerun it.
 
 - The desktop app. Its manifest is checked against the published schema's rules in the unit
   tests; the plugin has not been run in the app.
-- Linux and Windows.
+- Windows, and Linux distributions other than Ubuntu 24.04. On Ubuntu the suite ran without
+  Grok Build's sandbox, for the reason above.
 - A command that changes an OCI resource: the tests only read.
 - Installing the plugin straight from GitHub (`grok plugin install owner/repo`); the tests
   install from a copy of the working tree.

@@ -11,7 +11,7 @@ import pytest
 
 from scripts import oci_models
 
-from .conftest import Grok, new_home, shared_uv_cache
+from .conftest import SANDBOXED, Grok, new_home, shared_uv_cache
 
 TASK = "Create a file named hello.py that prints the sum of 2 and 3. Run it with python3. Then tell me exactly what it printed."
 
@@ -55,7 +55,7 @@ def test_a_known_failure_still_fails_the_way_the_documents_say(identifier, proto
             f'\n[model.case]\nmodel = "{identifier}"\napi_backend = "{protocol}"\nenv_key = "OCI_GENAI_API_KEY"\n'
             f'base_url = "https://inference.generativeai.{region}.oci.oraclecloud.com/openai/v1"\n'
         )
-    run = Grok(grok_binary, home, key, shared_uv_cache()).ask(TASK, "case", tmp_path / "work")
+    run = Grok(grok_binary, home, key, shared_uv_cache(), SANDBOXED).ask(TASK, "case", tmp_path / "work")
 
     said = run.stdout + run.stderr
     if run.returncode == 0 and (tmp_path / "work" / "hello.py").is_file():
