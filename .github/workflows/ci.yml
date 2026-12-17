@@ -1,0 +1,357 @@
+# The pipeline every repository of the organization starts with. It looks at what the
+# repository contains and runs the checks of each language it finds; a language with code
+# and no tests fails. `Required` is the one check a pull request needs to be green: it
+# passes only when the standard files are present and every language's job has passed.
+#
+# A repository may hold several languages, and several projects of one language, at the
+# root or in any folder: each job finds its own projects by their manifest (pyproject.toml,
+# package.json, go.mod, Cargo.toml, pom.xml, build.gradle) and checks every one of them.
+#
+# Only GitHub-owned actions are used (the organization's allow list); other tools are
+# downloaded at a pinned version and checked against their publisher's checksum.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  TERRAFORM_VERSION: "1.17.1"
+jobs:
+  detect:
+    name: What this repository contains
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.find.outputs.python }}
+      node: ${{ steps.find.outputs.node }}
+      go: ${{ steps.find.outputs.go }}
+      rust: ${{ steps.find.outputs.rust }}
+      java: ${{ steps.find.outputs.java }}
+      terraform: ${{ steps.find.outputs.terraform }}
+      shell: ${{ steps.find.outputs.shell }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: find
+        run: |
+          set -euo pipefail
+          has() { [ -n "$(git ls-files -- "$@" | head -1)" ] && echo true || echo false; }
+          {
+            echo "python=$(has 'pyproject.toml' '*/pyproject.toml' 'requirements*.txt' '*.py')"
+            echo "node=$(has 'package.json' '*/package.json')"
+            echo "go=$(has 'go.mod' '*/go.mod')"
+            echo "rust=$(has 'Cargo.toml' '*/Cargo.toml')"
+            echo "java=$(has 'pom.xml' '*/pom.xml' 'build.gradle' '*/build.gradle' 'build.gradle.kts' '*/build.gradle.kts' 'settings.gradle' '*/settings.gradle' 'settings.gradle.kts' '*/settings.gradle.kts')"
+            echo "terraform=$(has '*.tf')"
+            echo "shell=$(has '*.sh')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  standard-files:
+    name: Standard files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The files every repository carries are present
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in README.md LICENSE.txt SECURITY.md CONTRIBUTING.md .github/CODEOWNERS; do
+            if [ ! -s "$f" ]; then echo "::error file=$f::$f is missing or empty"; missing=1; fi
+          done
+          if ! grep -q 'Universal Permissive License' LICENSE.txt 2>/dev/null; then
+            echo "::error file=LICENSE.txt::LICENSE.txt is not the Universal Permissive License"; missing=1
+          fi
+          if ! grep -qi '^## Disclaimer' README.md 2>/dev/null; then
+            echo "::error file=README.md::README.md has no Disclaimer section"; missing=1
+          fi
+          exit "$missing"
+
+  # Every Python project: a folder with a pyproject.toml, or the root when it has
+  # requirements*.txt or only loose Python files. Ruff runs once over the whole repository.
+  python:
+    name: Python
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pipx install uv
+      - name: The Python projects
+        run: |
+          set -euo pipefail
+          dirs=$(git ls-files -- 'pyproject.toml' '*/pyproject.toml' | xargs -r -n1 dirname | LC_ALL=C sort -u)
+          if [ ! -f pyproject.toml ] && [ -n "$(git ls-files -- 'requirements*.txt' | grep -v / | head -1)" ]; then
+            dirs=$(printf '.\n%s\n' "$dirs" | sed '/^$/d' | LC_ALL=C sort -u)
+          fi
+          [ -n "$dirs" ] || dirs=.
+          echo "PROJECTS=$(echo "$dirs" | tr '\n' ' ')" | tee -a "$GITHUB_ENV"
+      - name: Tests are required
+        run: |
+          set -euo pipefail
+          missing=0
+          for d in $PROJECTS; do
+            p=""; [ "$d" = . ] || p="$d/"
+            if [ -z "$(git ls-files -- "${p}test_*.py" "${p}*_test.py" "${p}*/test_*.py" "${p}*/*_test.py" | head -1)" ]; then
+              echo "::error::The Python project in $d has no tests (test_*.py or *_test.py). Every change ships with its tests."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Lint
+        run: uvx ruff check . && uvx ruff format --check .
+      - name: Install and test every project
+        run: |
+          set -euo pipefail
+          for d in $PROJECTS; do
+            echo "::group::$d"
+            cd "$GITHUB_WORKSPACE/$d"
+            if [ -f pyproject.toml ]; then uv sync --all-extras --dev
+            else uv venv -q; for r in requirements*.txt; do [ -f "$r" ] && uv pip install -q -r "$r"; done; fi
+            # A project nested in this one is tested on its own, with its own dependencies.
+            ignore=()
+            for o in $PROJECTS; do
+              [ "$o" != "$d" ] || continue
+              if [ "$d" = . ]; then ignore+=("--ignore=$o")
+              elif [[ "$o" == "$d"/* ]]; then ignore+=("--ignore=${o#"$d"/}"); fi
+            done
+            uv run --with pytest pytest -q "${ignore[@]}"
+            echo "::endgroup::"
+          done
+
+  # Every package.json. A package that declares npm workspaces is checked once, from its
+  # own folder; the packages below it are its workspaces and are not checked again.
+  node:
+    name: Node
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install, lint and test every package
+        run: |
+          set -euo pipefail
+          workspaces=""
+          for d in $(git ls-files -- 'package.json' '*/package.json' | xargs -r -n1 dirname | LC_ALL=C sort -u); do
+            inside=""
+            for r in $workspaces; do
+              if [ "$r" = . ] || [[ "$d" == "$r"/* ]]; then inside="$r"; fi
+            done
+            if [ -n "$inside" ]; then echo "$d: a workspace of the package in $inside"; continue; fi
+            echo "::group::$d"
+            cd "$GITHUB_WORKSPACE/$d"
+            if node -e 'process.exit(require("./package.json").workspaces ? 0 : 1)'; then workspaces="$workspaces $d"; fi
+            if ! node -e 'process.exit(require("./package.json").scripts?.test ? 0 : 1)'; then
+              echo "::error file=$d/package.json::$d/package.json has no test script. Every change ships with its tests."
+              exit 1
+            fi
+            if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+            npm run lint --if-present
+            npm test
+            echo "::endgroup::"
+          done
+
+  # Every Go module of the repository: formatted, vetted and tested with the race detector,
+  # at the Go version its go.mod names.
+  go:
+    name: Go
+    needs: detect
+    if: needs.detect.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tests are required
+        run: |
+          set -euo pipefail
+          if [ -z "$(git ls-files -- '*_test.go' | head -1)" ]; then
+            echo "::error::This repository has Go code and no tests (*_test.go). Every change ships with its tests."
+            exit 1
+          fi
+      - name: The first module's go.mod names the Go version
+        id: mod
+        run: echo "file=$(git ls-files -- 'go.mod' '*/go.mod' | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ${{ steps.mod.outputs.file }}
+          cache: false
+      - name: Format, vet and test every module
+        run: |
+          set -euo pipefail
+          for m in $(git ls-files -- 'go.mod' '*/go.mod' | xargs -n1 dirname | sort -u); do
+            echo "::group::$m"
+            cd "$GITHUB_WORKSPACE/$m"
+            unformatted=$(gofmt -l .)
+            if [ -n "$unformatted" ]; then echo "::error::not formatted with gofmt:"; echo "$unformatted"; exit 1; fi
+            go vet ./...
+            go test -race ./...
+            echo "::endgroup::"
+          done
+
+  # Every crate or workspace, wherever it is: formatted, Clippy with warnings as errors,
+  # tested. A crate that belongs to a workspace is checked with its workspace, once.
+  rust:
+    name: Rust
+    needs: detect
+    if: needs.detect.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The toolchain (rust-toolchain.toml when the repository has one, else stable)
+        run: |
+          set -euo pipefail
+          if [ ! -f rust-toolchain.toml ] && [ ! -f rust-toolchain ]; then rustup default stable; fi
+          rustup component add rustfmt clippy
+          rustc --version && cargo --version
+      - name: Format, lint and test every crate or workspace
+        run: |
+          set -euo pipefail
+          roots=$(for m in $(git ls-files -- 'Cargo.toml' '*/Cargo.toml'); do
+            cargo locate-project --workspace --manifest-path "$m" --message-format plain 2>/dev/null || echo "$GITHUB_WORKSPACE/$m"
+          done | xargs -r -n1 dirname | LC_ALL=C sort -u)
+          for d in $roots; do
+            echo "::group::${d#"$GITHUB_WORKSPACE"/}"
+            cd "$d"
+            if ! git grep -q -E '#\[(tokio::)?test\]|#\[cfg\(test\)\]' -- '*.rs'; then
+              echo "::error::The Rust code in ${d#"$GITHUB_WORKSPACE"/} has no tests (#[test]). Every change ships with its tests."
+              exit 1
+            fi
+            # --locked when the Cargo.lock is committed (an application does; a library may not).
+            locked=(); if [ -f Cargo.lock ]; then locked=(--locked); fi
+            cargo fmt --all -- --check
+            cargo clippy --all-targets --all-features "${locked[@]}" -- -D warnings
+            cargo test --all-features "${locked[@]}"
+            echo "::endgroup::"
+          done
+
+  # Java and Kotlin, built by Maven or Gradle with the wrapper when it is committed. Every
+  # build is run from its topmost folder: a multi-module build is one build, and two builds
+  # in two folders are two. Kotlin's linters (ktlint, detekt) run when the build applies
+  # them, as part of `check` or `verify`.
+  java:
+    name: Java and Kotlin
+    needs: detect
+    if: needs.detect.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: oracle
+          java-version: "21"
+      - name: Build, check and test every build
+        run: |
+          set -euo pipefail
+          topmost() { LC_ALL=C sort -u | awk '{k=1; for (r in s) if (r=="." || index($0, r"/")==1) k=0; if (k) {s[$0]=1; print}}'; }
+          roots=$(git ls-files -- 'pom.xml' '*/pom.xml' 'build.gradle' '*/build.gradle' 'build.gradle.kts' '*/build.gradle.kts' \
+            'settings.gradle' '*/settings.gradle' 'settings.gradle.kts' '*/settings.gradle.kts' | xargs -r -n1 dirname | topmost)
+          for d in $roots; do
+            echo "::group::$d"
+            cd "$GITHUB_WORKSPACE/$d"
+            if [ -z "$(git ls-files -- 'src/test/*' '*/src/test/*' | head -1)" ]; then
+              echo "::error::The Java or Kotlin build in $d has no tests (src/test). Every change ships with its tests."
+              exit 1
+            fi
+            if [ -f pom.xml ]; then
+              if [ -x ./mvnw ]; then ./mvnw -B -ntp verify; else mvn -B -ntp verify; fi
+            else
+              if [ -x ./gradlew ]; then ./gradlew --no-daemon check; else gradle --no-daemon check; fi
+            fi
+            echo "::endgroup::"
+          done
+
+  terraform:
+    name: Terraform
+    needs: detect
+    if: needs.detect.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Terraform
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+          grep "linux_amd64.zip" "terraform_${TERRAFORM_VERSION}_SHA256SUMS" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" && unzip -q -o "terraform_${TERRAFORM_VERSION}_linux_amd64.zip" terraform -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Format
+        run: terraform fmt -check -recursive -diff
+      - name: Validate every directory that holds Terraform, and run its tests
+        env:
+          TF_IN_AUTOMATION: "1"
+        run: |
+          set -euo pipefail
+          for d in $(git ls-files '*.tf' | xargs -n1 dirname | sort -u); do
+            echo "::group::$d"
+            terraform -chdir="$d" init -backend=false -input=false >/dev/null
+            terraform -chdir="$d" validate -no-color
+            if [ -n "$(git ls-files -- "$d/*.tftest.hcl" "$d/tests/*.tftest.hcl" | head -1)" ]; then terraform -chdir="$d" test -no-color; fi
+            echo "::endgroup::"
+          done
+
+  shell:
+    name: Shell
+    needs: detect
+    if: needs.detect.outputs.shell == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+  # The one check a pull request needs: every job above passed, or was skipped because the
+  # repository has none of that language.
+  required:
+    name: Required
+    if: always()
+    needs: [detect, standard-files, python, node, go, rust, java, terraform, shell]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')
+          if [ -n "$bad" ]; then echo "::error::not passed: $bad"; exit 1; fi

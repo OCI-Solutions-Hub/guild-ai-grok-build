@@ -1,0 +1,7 @@
+# Who must review a change. Replace the owners team with this solution's own team or people
+# once the repository exists; keep at least two owners.
+*                     @OCI-Solutions-Hub/owners
+
+# The pipeline and the security policy always need an organization owner.
+/.github/             @OCI-Solutions-Hub/owners
+/SECURITY.md          @OCI-Solutions-Hub/owners
