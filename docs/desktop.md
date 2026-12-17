@@ -7,13 +7,39 @@ this repository reaches each.
 | | Terminal (`grok`) | Desktop app |
 |---|---|---|
 | OCI Generative AI models | Yes. Tested end to end | **No.** The app has no setting for an OCI endpoint |
-| MCP servers `oci-api`, `oci-pricing` | Yes. Tested end to end | Yes by design. Not yet run in the app |
-| Skills `oci-cloud`, `oci-genai-models` | Yes. Tested end to end | Yes by design. Not yet run in the app |
+| MCP servers `oci-api`, `oci-pricing` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
+| Skills `oci-cloud`, `oci-genai-models` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
 
-"Not yet run in the app" means what it says: the desktop manifest
-([.cursor-plugin/plugin.json](../.cursor-plugin/plugin.json)) passes the published schema of
-the app's plugin format, the servers and skills it points to are the ones tested in the
-terminal, and nobody has yet installed the plugin in the app and watched it work.
+## What was run in the app
+
+The desktop app 3.35.4 on Ubuntu 24.04 (x86_64), signed in, with the plugin installed as
+described below and no setting of the app changed. By hand, once: the automated tests drive
+the `grok` command, not the app.
+
+- **Customize, Manage** lists the plugin as *Oci*, *Local*, version 0.1.0, with two MCP
+  servers and two skills: `oci-api` (2 tools, 1 resource), `oci-pricing` (3 tools),
+  `oci-cloud` and `oci-genai-models`.
+
+  ![The plugin's page in the desktop app](images/desktop-plugin.png)
+
+- **Try in Chat** on that page starts an agent with the app's own prompt and the app's own
+  model. It read both skills, called `oci-pricing` twice and answered with the list price of
+  a 1 OCPU, 16 GB E4 Flex machine. The two prices it gave, 0.025 USD per OCPU-hour for
+  `B93113` and 0.0015 USD per gigabyte-hour for `B93114`, are what Oracle's price list
+  returned for those two part numbers the same day.
+
+  ![A price lookup in the desktop app](images/desktop-price-lookup.png)
+
+- It also called `oci-api` once. The machine had no OCI CLI configuration, and the agent
+  reported exactly that. So `oci-api` starts and answers in the app; a command that reaches
+  a tenancy from the app was not run.
+
+Two things differ from the terminal. The app shows a local plugin under its `name` with a
+capital letter, *Oci*, and not under the `displayName` of the manifest. And **Try in Chat**
+writes the first prompt itself.
+
+Not run: the app on macOS and on Windows (where `oci-api` does not start in the terminal
+either: see [plugin.md](plugin.md#on-windows)), and `oci-api` with an OCI profile.
 
 ## Install the plugin in the desktop app
 
@@ -24,13 +50,36 @@ git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git ~/.cursor
 ~/.cursor/plugins/local/oci/scripts/prepare-mcp-servers.sh
 ```
 
-Restart the app, or run **Developer: Reload Window**, and look under **Customize**. On an
+Start the app, or restart it if it was open, and look under **Customize**, **Manage**. On an
 Enterprise plan an administrator has to turn on *Allow local plugin imports* first
-(Dashboard, Settings, Marketplace and plugins).
+(Dashboard, Settings, Marketplace and plugins). The account used here needed nothing turned
+on.
 
 `oci-api` uses the OCI CLI profile named by `OCI_CONFIG_PROFILE`, or `DEFAULT`. An app started
 from the Dock does not see variables exported in a shell profile, so without more it uses
 `DEFAULT`; start the app from a terminal to give it another profile.
+
+### On Ubuntu
+
+The vendor's `.deb` installs a package that is still called `cursor`; the command that starts
+the app is `grok-build`:
+
+```bash
+sudo apt install ./cursor_3.35.4_amd64.deb
+grok-build
+```
+
+The app shows a **Log In** button and nothing else until you are signed in, and it signs in
+through the desktop's default browser. Two things went wrong here before it worked:
+
+- **The sign-in page opened as text in an editor.** The desktop's default browser was set to
+  an entry that is not a browser. `xdg-settings get default-web-browser` shows what it is,
+  and `xdg-settings set default-web-browser firefox_firefox.desktop` sets it to the Firefox
+  snap of a stock Ubuntu. Restart the app afterwards.
+- **The app stopped waiting.** A sign-in that was finished in the browser about eight minutes
+  after **Log In** was pressed did not reach the app. When the browser says you are signed in
+  and the app still shows **Log In**, press **Log In** again: the browser then asks for one
+  confirmation and the app opens.
 
 ## Why the models do not reach the desktop app
 
@@ -55,9 +104,11 @@ What would make OCI a first-class choice in the app is the vendor adding it to t
 to AWS Bedrock and Azure OpenAI. That is a partnership request, not something a repository can
 do.
 
-## What it takes to finish the desktop side
+## What is left on the desktop side
 
-1. Install the desktop app and sign in, install the plugin as above, and check that both
-   servers and both skills appear and that a price lookup works.
-2. For a listing in the app's marketplace: the repository has to be public, and is submitted
-   at <https://cursor.com/marketplace/publish>, where it is reviewed by hand.
+1. A command that reaches a tenancy: the app with an OCI CLI profile, and `oci-api` listing
+   something in it.
+2. The app on macOS and on Windows.
+3. A listing in the app's marketplace. The repository is public, which the listing requires;
+   it is submitted at <https://cursor.com/marketplace/publish>, where it is reviewed by hand.
+   It has not been submitted.

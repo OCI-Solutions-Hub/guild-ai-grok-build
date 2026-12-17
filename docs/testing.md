@@ -79,7 +79,8 @@ a failure before you rerun it.
 ## What no test covers
 
 - The desktop app. Its manifest is checked against the published schema's rules in the unit
-  tests; the plugin has not been run in the app.
+  tests, and the plugin was run in the app by hand, once, on Ubuntu 24.04: see
+  [desktop.md](desktop.md#what-was-run-in-the-app). No test drives the app.
 - A model session on Windows, and Linux distributions other than Ubuntu 24.04. The pipeline
   ([platforms.yml](../.github/workflows/platforms.yml)) runs, on Ubuntu, macOS and Windows,
   the unit tests and the integration tests that need Grok Build and no key: the installer
