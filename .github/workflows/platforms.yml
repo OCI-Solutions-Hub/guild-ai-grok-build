@@ -1,6 +1,7 @@
 # The unit tests on each operating system the installer claims to run on. The organization's
 # pipeline (ci.yml) runs them on Linux only; this adds macOS and Windows. The tests that need
-# Grok Build and an OCI key (tests/integration) skip themselves here.
+# Grok Build and an OCI key (tests/integration) skip themselves here. The installer's promise
+# to run on Python 3.9 has a test of its own, which gets that Python from uv where it can.
 name: Platforms
 
 on:
@@ -26,10 +27,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.12"]
-        include:
-          # The oldest Python the installer supports: what macOS ships.
-          - os: macos-latest
-            python: "3.9"
     steps:
       - uses: actions/checkout@v7
         with:

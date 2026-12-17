@@ -292,8 +292,19 @@ def test_tables_scattered_through_the_file_are_gathered_where_the_first_one_was(
 # --- the command line ---------------------------------------------------------------------------
 
 
+POSIX = os.name == "posix"
+
+
+def bare_environment() -> dict:
+    """As little as a process needs: no grok on the PATH, and no home folder to fall back on."""
+    if POSIX:
+        return {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"}
+    windows = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    return {"PATH": windows + r"\System32", "SYSTEMROOT": windows, "COMSPEC": windows + r"\System32\cmd.exe"}
+
+
 def run(*arguments: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    environment = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"}
+    environment = bare_environment()
     environment.update(env or {})
     return subprocess.run([sys.executable, str(SCRIPT), *arguments], check=False, capture_output=True, text=True, env=environment)
 
@@ -303,7 +314,8 @@ def test_add_creates_a_private_file_and_its_folder(tmp_path):
     done = run("add", "--config", str(config))
     assert done.returncode == 0, done.stderr
     assert config.read_text() == block()
-    assert stat.S_IMODE(config.stat().st_mode) == 0o600
+    if POSIX:  # on Windows a file's access comes from its folder, and the home folder is the user's own
+        assert stat.S_IMODE(config.stat().st_mode) == 0o600
     assert sorted(path.name for path in config.parent.iterdir()) == ["config.toml"]
 
 
@@ -315,7 +327,8 @@ def test_add_keeps_the_rest_of_the_file_its_permissions_and_a_backup(tmp_path):
     assert done.returncode == 0, done.stderr
     assert "eu-frankfurt-1" in done.stdout
     assert config.read_text() == oci_models.merge(USER_CONFIG, block("eu-frankfurt-1"))
-    assert stat.S_IMODE(config.stat().st_mode) == 0o640
+    if POSIX:
+        assert stat.S_IMODE(config.stat().st_mode) == 0o640
     assert (tmp_path / "config.toml.bak").read_text() == USER_CONFIG
     assert sorted(path.name for path in tmp_path.iterdir()) == ["config.toml", "config.toml.bak"]
 
@@ -395,7 +408,10 @@ def test_a_symbolic_link_is_followed_not_replaced(tmp_path):
     target.parent.mkdir()
     target.write_text(USER_CONFIG)
     link = tmp_path / "config.toml"
-    link.symlink_to(target)
+    try:
+        link.symlink_to(target)
+    except OSError as error:
+        pytest.skip(f"this account may not create symbolic links: {error}")
     done = run("add", "--config", str(link))
     assert done.returncode == 0, done.stderr
     assert link.is_symlink()
@@ -410,6 +426,13 @@ def test_an_unknown_region_is_an_error_and_writes_nothing(tmp_path):
     assert not config.exists()
 
 
+def test_without_a_home_folder_and_without_a_file_named_it_says_so(tmp_path):
+    done = run("add")
+    assert done.returncode == 1
+    assert done.stderr.startswith("error: ") and "Traceback" not in done.stderr
+
+
+@pytest.mark.skipif(not POSIX, reason="a folder is made read-only with POSIX permissions")
 def test_a_folder_that_cannot_be_written_is_an_error_message_not_a_traceback(tmp_path):
     locked = tmp_path / "locked"
     locked.mkdir()
@@ -426,34 +449,47 @@ def test_a_folder_that_cannot_be_written_is_an_error_message_not_a_traceback(tmp
 # --- checking the result with grok -------------------------------------------------------------
 
 
-def fake_grok(folder: Path, script: str) -> dict:
-    """A stand-in for the grok command, and the environment that makes the script find it."""
+FAKE_GROK = """\
+import os, re, sys
+from pathlib import Path
+
+config = Path(os.environ["GROK_HOME"]) / "config.toml"
+text = config.read_text() if config.exists() else ""
+"""
+
+
+def fake_grok(folder: Path, behaviour: str) -> dict:
+    """A stand-in for the grok command, and the environment that makes the script find it. It is
+    Python behind a launcher of the system's own kind, so that it is found and run on Windows too."""
     binaries = folder / "bin"
     binaries.mkdir()
-    grok = binaries / "grok"
-    grok.write_text("#!/bin/sh\n" + script)
-    grok.chmod(0o755)
+    script = binaries / "fake_grok.py"
+    script.write_text(FAKE_GROK + behaviour)
+    if POSIX:
+        grok = binaries / "grok"
+        grok.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+        grok.chmod(0o755)
+    else:
+        (binaries / "grok.cmd").write_text(f'@"{sys.executable}" "{script}" %*\n')
     home = folder / "grok-home"
     home.mkdir()
-    return {"PATH": f"{binaries}:/usr/bin:/bin", "GROK_HOME": str(home)}
+    environment = bare_environment()
+    return {"PATH": os.pathsep.join([str(binaries), environment["PATH"]]), "GROK_HOME": str(home)}
 
 
 # Lists the model tables of the configuration, as `grok models` lists the models.
-LISTS_MODELS = "sed -n 's/^\\[model\\.\\(.*\\)\\]$/  - \\1/p' \"$GROK_HOME/config.toml\" 2>/dev/null\n"
+LISTS_MODELS = 'for name in re.findall(r"^\\[model\\.(.*)\\]$", text, re.MULTILINE):\n    print("  -", name)\n'
 
 
 def test_the_result_is_checked_with_grok_when_grok_reads_that_file(tmp_path):
-    env = fake_grok(tmp_path, '[ "$1" = models ] || exit 2\n' + LISTS_MODELS + "exit 0\n")
+    env = fake_grok(tmp_path, 'if sys.argv[1:] != ["models"]:\n    sys.exit(2)\n' + LISTS_MODELS)
     done = run("add", env=env)
     assert done.returncode == 0, done.stderr
     assert "written, and Grok Build loads it" in done.stdout
 
 
 def test_the_file_is_put_back_when_grok_does_not_load_the_result(tmp_path):
-    env = fake_grok(
-        tmp_path,
-        'grep -q model_providers.oci "$GROK_HOME/config.toml" 2>/dev/null && { echo "config toml has syntax errors" >&2; exit 1; }\nexit 0\n',
-    )
+    env = fake_grok(tmp_path, 'if "model_providers.oci" in text:\n    sys.exit("config toml has syntax errors")\n')
     config = Path(env["GROK_HOME"]) / "config.toml"
     config.write_text(USER_CONFIG)
     done = run("add", env=env)
@@ -464,14 +500,14 @@ def test_the_file_is_put_back_when_grok_does_not_load_the_result(tmp_path):
 
 
 def test_a_file_that_did_not_exist_is_removed_again_when_grok_does_not_load_the_result(tmp_path):
-    env = fake_grok(tmp_path, '[ -f "$GROK_HOME/config.toml" ] && exit 1\nexit 0\n')
+    env = fake_grok(tmp_path, "if config.exists():\n    sys.exit(1)\n")
     done = run("add", env=env)
     assert done.returncode == 1
     assert not (Path(env["GROK_HOME"]) / "config.toml").exists()
 
 
 def test_the_file_is_put_back_when_grok_does_not_list_the_models(tmp_path):
-    env = fake_grok(tmp_path, "echo 'Available models:'\n")
+    env = fake_grok(tmp_path, 'print("Available models:")\n')
     config = Path(env["GROK_HOME"]) / "config.toml"
     config.write_text(USER_CONFIG)
     done = run("add", env=env)
@@ -481,7 +517,7 @@ def test_the_file_is_put_back_when_grok_does_not_list_the_models(tmp_path):
 
 def test_a_grok_that_already_fails_does_not_block_the_change(tmp_path):
     """Without a working grok before the change there is nothing to compare the result with."""
-    env = fake_grok(tmp_path, "exit 1\n")
+    env = fake_grok(tmp_path, "sys.exit(1)\n")
     done = run("add", env=env)
     assert done.returncode == 0, done.stderr
     assert (Path(env["GROK_HOME"]) / "config.toml").read_text() == block()
@@ -489,14 +525,14 @@ def test_a_grok_that_already_fails_does_not_block_the_change(tmp_path):
 
 
 def test_no_verify_does_not_run_grok(tmp_path):
-    env = fake_grok(tmp_path, 'echo ran >> "$GROK_HOME/ran"\n')
+    env = fake_grok(tmp_path, '(config.parent / "ran").write_text("ran")\n')
     done = run("add", "--no-verify", env=env)
     assert done.returncode == 0, done.stderr
     assert not (Path(env["GROK_HOME"]) / "ran").exists()
 
 
 def test_another_file_than_groks_own_is_not_checked_with_grok(tmp_path):
-    env = fake_grok(tmp_path, 'echo ran >> "$GROK_HOME/ran"\n')
+    env = fake_grok(tmp_path, '(config.parent / "ran").write_text("ran")\n')
     done = run("add", "--config", str(tmp_path / "elsewhere.toml"), env=env)
     assert done.returncode == 0, done.stderr
     assert not (Path(env["GROK_HOME"]) / "ran").exists()
