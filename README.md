@@ -111,8 +111,10 @@ The plugin has no hooks, runs nothing at install time and sends no telemetry. `o
 - **OCI models in the desktop app** (the former Cursor editor). Its own-key list is OpenAI,
   Anthropic, Google, Azure OpenAI and AWS Bedrock, and it sends keys and requests through
   the vendor's servers: see [docs/desktop.md](docs/desktop.md).
-- **A listing in a plugin marketplace.** The plugin installs from this repository. It has not
-  been submitted to the terminal's or the desktop app's catalogue.
+- **A listing in a plugin marketplace.** The plugin installs from this repository. It has been
+  submitted to the terminal's catalogue
+  ([xai-org/plugin-marketplace#2803](https://github.com/xai-org/plugin-marketplace/pull/2803))
+  and to the desktop app's marketplace; both are waiting for review and neither lists it yet.
 - **What else the CLI sends.** The models were tested with no xAI sign-in and with telemetry
   off, but the CLI's network traffic was not inspected.
 

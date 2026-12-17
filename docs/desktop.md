@@ -110,6 +110,6 @@ do.
 1. A command that reaches a tenancy: the app with an OCI CLI profile, and `oci-api` listing
    something in it.
 2. The app on macOS and on Windows.
-3. A listing in the app's marketplace. The repository is public, which the listing requires;
-   it is submitted at <https://cursor.com/marketplace/publish>, where it is reviewed by hand.
-   It has not been submitted.
+3. A listing in the app's marketplace. The plugin was submitted at
+   <https://cursor.com/marketplace/publish>, where it is reviewed by hand. It is not listed
+   yet.
