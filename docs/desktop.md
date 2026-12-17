@@ -16,9 +16,9 @@ The desktop app 3.35.4 on Ubuntu 24.04 (x86_64), signed in, with the plugin inst
 described below and no setting of the app changed. By hand, once: the automated tests drive
 the `grok` command, not the app.
 
-- **Customize, Manage** lists the plugin as *Oci*, *Local*, version 0.1.0, with two MCP
-  servers and two skills: `oci-api` (2 tools, 1 resource), `oci-pricing` (3 tools),
-  `oci-cloud` and `oci-genai-models`.
+- **Customize, Manage** lists the plugin as *Oracle Cloud Infrastructure*, by OCI Solutions
+  Hub, *Local*, version 0.1.0, with its logo, two MCP servers and two skills: `oci-api`
+  (2 tools), `oci-pricing` (3 tools), `oci-cloud` and `oci-genai-models`.
 
   ![The plugin's page in the desktop app](images/desktop-plugin.png)
 
@@ -34,9 +34,10 @@ the `grok` command, not the app.
   reported exactly that. So `oci-api` starts and answers in the app; a command that reaches
   a tenancy from the app was not run.
 
-Two things differ from the terminal. The app shows a local plugin under its `name` with a
-capital letter, *Oci*, and not under the `displayName` of the manifest. And **Try in Chat**
-writes the first prompt itself.
+Two things to know. Right after the first sign-in the app listed the plugin under its bare
+name, *Oci*, with no description; after a restart of the app it shows the display name, the
+author, the logo and the descriptions, as above. And **Try in Chat** writes the first prompt
+itself.
 
 Not run: the app on macOS and on Windows (where `oci-api` does not start in the terminal
 either: see [plugin.md](plugin.md#on-windows)), and `oci-api` with an OCI profile.
