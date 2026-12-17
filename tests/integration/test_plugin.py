@@ -9,6 +9,8 @@ import re
 
 import pytest
 
+from .conftest import WHY_NOT
+
 
 def test_grok_accepts_the_manifest(grok, plugin_source):
     validated = grok("plugin", "validate", str(plugin_source))
@@ -71,6 +73,8 @@ def test_an_oci_model_reads_command_help_through_the_api_server(grok_with_plugin
 def test_without_the_sandbox_profile_the_servers_are_cut_off_which_is_why_the_documents_give_one(grok_with_plugin, driver, tmp_path):
     """Pins the reason docs/plugin.md tells people who use --sandbox to add the profile. When this
     starts to pass a lookup, Grok Build changed and the section can go."""
+    if not grok_with_plugin.sandboxed:
+        pytest.skip(f"Grok Build's sandbox does not start on this machine ({WHY_NOT})")
     run = grok_with_plugin.ask(
         "Use the oci-pricing tools to look up the OCI SKU B93113 in USD. Reply with the unit price.", driver, tmp_path, stream=True
     )

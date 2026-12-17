@@ -20,7 +20,9 @@ by Oracle Cloud Infrastructure, and give it OCI's tools. Two parts, usable separ
 - **Repository:** `guild-ai-grok-build`
 - **Owners:** see [.github/CODEOWNERS](.github/CODEOWNERS)
 - **Status:** `experimental`. Tested on 17 December 2026 with Grok Build CLI 1.0.112 on macOS
-  (arm64) against `us-chicago-1`. Linux and Windows are not tested yet.
+  (arm64) and on Ubuntu 24.04 (x86_64) against `us-chicago-1`. Windows is not tested yet. On
+  Ubuntu, `grok --sandbox` needs a change by an administrator first:
+  [docs/plugin.md](docs/plugin.md#on-ubuntu).
 
 ## Requirements
 

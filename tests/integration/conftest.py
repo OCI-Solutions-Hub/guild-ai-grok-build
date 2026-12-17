@@ -96,6 +96,7 @@ class Grok:
     home: Path
     key: str
     extra_env: dict
+    sandboxed: bool = True
 
     def environment(self) -> dict:
         path = [str(Path(self.binary).parent)]
@@ -128,12 +129,39 @@ class Grok:
         return Run(done.returncode, done.stdout, done.stderr)
 
     def ask(self, prompt: str, model: str, cwd: Path, *, sandbox: str = "workspace", stream: bool = False, turns: int = 10) -> Run:
-        """One prompt without a person present: every tool call is approved, inside a sandbox."""
+        """One prompt without a person present: every tool call is approved, inside a sandbox
+        where this machine can start one (see `sandbox_starts`)."""
         cwd.mkdir(parents=True, exist_ok=True)
         output = "streaming-json" if stream else "json"
-        return self(
-            "-p", prompt, "-m", model, "--yolo", "--sandbox", sandbox, "--max-turns", str(turns), "--output-format", output, cwd=cwd
-        )
+        inside = ["--sandbox", sandbox] if self.sandboxed else []
+        return self("-p", prompt, "-m", model, "--yolo", *inside, "--max-turns", str(turns), "--output-format", output, cwd=cwd)
+
+
+def sandbox_starts() -> tuple[bool, str]:
+    """Whether Grok Build's sandbox can start here, and why not.
+
+    On Linux the sandbox is bubblewrap, and Ubuntu 23.10 and later refuse it an unprivileged user
+    namespace until an administrator allows that; every `grok --sandbox` then ends at once with
+    "bwrap: setting up uid map: Permission denied". The suite runs without the sandbox on such a
+    machine and says so, because nothing here can change it. GROK_BUILD_TEST_SANDBOX=on or off
+    overrides what is found."""
+    setting = os.environ.get("GROK_BUILD_TEST_SANDBOX", "").lower()
+    if setting in ("on", "off"):
+        return setting == "on", f"GROK_BUILD_TEST_SANDBOX={setting}"
+    if not sys.platform.startswith("linux"):
+        return True, ""
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        return False, "bwrap is not installed"
+    tried = subprocess.run([bwrap, "--ro-bind", "/", "/", "true"], check=False, capture_output=True, text=True)
+    return tried.returncode == 0, tried.stderr.strip()
+
+
+SANDBOXED, WHY_NOT = sandbox_starts()
+
+
+def pytest_report_header() -> str:
+    return "Grok Build sandbox: " + ("used" if SANDBOXED else f"not used ({WHY_NOT})")
 
 
 @pytest.fixture(scope="session")
@@ -184,7 +212,7 @@ def grok(grok_binary, key, region, tmp_path_factory) -> Grok:
         text=True,
     )
     assert added.returncode == 0, added.stderr
-    return Grok(grok_binary, home, key, shared_uv_cache())
+    return Grok(grok_binary, home, key, shared_uv_cache(), SANDBOXED)
 
 
 @pytest.fixture(scope="session")

@@ -109,6 +109,6 @@ tests automatically), or give it its own `base_url` and `env_key` instead of the
   Except for `oci-gpt-4-1` the catalogue uses 128,000, a safe lower bound and not the models'
   limits. A higher value means later compaction; raise it to the documented window if you
   need the room.
-- **Other regions, Linux and Windows.**
+- **Other regions, and Windows.** The tests ran on macOS (arm64) and Ubuntu 24.04 (x86_64).
 - **Long sessions, images and sub-agents.** The tests cover file edits, commands and MCP
   tools in short sessions.
