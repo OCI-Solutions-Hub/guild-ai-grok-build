@@ -83,7 +83,7 @@ python3 scripts/oci_models.py add --region us-chicago-1 \
 grok -m oci-qwen
 ```
 
-https://github.com/user-attachments/assets/42ad89c6-58f0-4ff2-b3b2-fe9b69a53774
+https://github.com/user-attachments/assets/62fd671f-4d8b-45e4-bec9-3c4013bfc3e2
 
 ## What you can ask
 
