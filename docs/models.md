@@ -109,6 +109,7 @@ tests automatically), or give it its own `base_url` and `env_key` instead of the
   Except for `oci-gpt-4-1` the catalogue uses 128,000, a safe lower bound and not the models'
   limits. A higher value means later compaction; raise it to the documented window if you
   need the room.
-- **Other regions, and Windows.** The tests ran on macOS (arm64) and Ubuntu 24.04 (x86_64).
+- **Other regions, and Grok Build on Windows.** The tests with Grok Build ran on macOS (arm64)
+  and Ubuntu 24.04 (x86_64). On Windows only the installer's unit tests have run.
 - **Long sessions, images and sub-agents.** The tests cover file edits, commands and MCP
   tools in short sessions.
