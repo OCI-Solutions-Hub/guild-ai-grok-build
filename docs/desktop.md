@@ -10,38 +10,6 @@ this repository reaches each.
 | MCP servers `oci-api`, `oci-pricing` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
 | Skills `oci-cloud`, `oci-genai-models` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
 
-## What was run in the app
-
-The desktop app 3.35.4 on Ubuntu 24.04 (x86_64), signed in, with the plugin installed as
-described below and no setting of the app changed. By hand, once: the automated tests drive
-the `grok` command, not the app.
-
-- **Customize, Manage** lists the plugin as *Oracle Cloud Infrastructure*, by OCI Solutions
-  Hub, *Local*, version 0.1.0, with its logo, two MCP servers and two skills: `oci-api`
-  (2 tools), `oci-pricing` (3 tools), `oci-cloud` and `oci-genai-models`.
-
-  ![The plugin's page in the desktop app](images/desktop-plugin.png)
-
-- **Try in Chat** on that page starts an agent with the app's own prompt and the app's own
-  model. It read both skills, called `oci-pricing` twice and answered with the list price of
-  a 1 OCPU, 16 GB E4 Flex machine. The two prices it gave, 0.025 USD per OCPU-hour for
-  `B93113` and 0.0015 USD per gigabyte-hour for `B93114`, are what Oracle's price list
-  returned for those two part numbers the same day.
-
-  ![A price lookup in the desktop app](images/desktop-price-lookup.png)
-
-- It also called `oci-api` once. The machine had no OCI CLI configuration, and the agent
-  reported exactly that. So `oci-api` starts and answers in the app; a command that reaches
-  a tenancy from the app was not run.
-
-Two things to know. Right after the first sign-in the app listed the plugin under its bare
-name, *Oci*, with no description; after a restart of the app it shows the display name, the
-author, the logo and the descriptions, as above. And **Try in Chat** writes the first prompt
-itself.
-
-Not run: the app on macOS and on Windows (where `oci-api` does not start in the terminal
-either: see [plugin.md](plugin.md#on-windows)), and `oci-api` with an OCI profile.
-
 ## Install the plugin in the desktop app
 
 The app loads a plugin from a folder under `~/.cursor/plugins/local/`:
@@ -81,6 +49,38 @@ through the desktop's default browser. Two things went wrong here before it work
   after **Log In** was pressed did not reach the app. When the browser says you are signed in
   and the app still shows **Log In**, press **Log In** again: the browser then asks for one
   confirmation and the app opens.
+
+## What was run in the app
+
+The desktop app 3.35.4 on Ubuntu 24.04 (x86_64), signed in, with the plugin installed as
+described above and no setting of the app changed. By hand, once: the automated tests drive
+the `grok` command, not the app.
+
+- **Customize, Manage** lists the plugin as *Oracle Cloud Infrastructure*, by OCI Solutions
+  Hub, *Local*, version 0.1.0, with its logo, two MCP servers and two skills: `oci-api`
+  (2 tools), `oci-pricing` (3 tools), `oci-cloud` and `oci-genai-models`.
+
+  ![The plugin's page in the desktop app](images/desktop-plugin.png)
+
+- **Try in Chat** on that page starts an agent with the app's own prompt and the app's own
+  model. It read both skills, called `oci-pricing` twice and answered with the list price of
+  a 1 OCPU, 16 GB E4 Flex machine. The two prices it gave, 0.025 USD per OCPU-hour for
+  `B93113` and 0.0015 USD per gigabyte-hour for `B93114`, are what Oracle's price list
+  returned for those two part numbers the same day.
+
+  ![A price lookup in the desktop app](images/desktop-price-lookup.png)
+
+- It also called `oci-api` once. The machine had no OCI CLI configuration, and the agent
+  reported exactly that. So `oci-api` starts and answers in the app; a command that reaches
+  a tenancy from the app was not run.
+
+Two things to know. Right after the first sign-in the app listed the plugin under its bare
+name, *Oci*, with no description; after a restart of the app it shows the display name, the
+author, the logo and the descriptions, as above. And **Try in Chat** writes the first prompt
+itself.
+
+Not run: the app on macOS and on Windows (where `oci-api` does not start in the terminal
+either: see [plugin.md](plugin.md#on-windows)), and `oci-api` with an OCI profile.
 
 ## Why the models do not reach the desktop app
 
