@@ -115,8 +115,8 @@ def test_the_desktop_app_and_the_terminal_get_the_same_plugin(desktop, manifest)
 
 
 def test_the_logo_the_desktop_manifest_names_is_a_square_picture_in_the_repository(desktop):
-    """The app and its marketplace show the logo on a square plate. It is a plain tile with the
-    letters OCI: the repository ships no trademarked logo."""
+    """The app and its marketplace show the logo on a square plate: the Oracle logo, as on the
+    GitHub organizations this repository belongs to."""
     logo = (REPO / desktop["logo"]).read_bytes()
     assert logo.startswith(b"\x89PNG\r\n\x1a\n")
     width, height = int.from_bytes(logo[16:20], "big"), int.from_bytes(logo[20:24], "big")

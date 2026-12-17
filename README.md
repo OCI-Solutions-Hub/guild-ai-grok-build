@@ -138,6 +138,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY
 
 [Universal Permissive License 1.0](LICENSE.txt).
 
+Oracle and the Oracle logo ([assets/logo.png](assets/logo.png)) are trademarks of Oracle and/or
+its affiliates. The licence covers the code and the documents, not the trademarks.
+
 ## Disclaimer
 
 ORACLE AND ITS AFFILIATES DO NOT PROVIDE ANY WARRANTY WHATSOEVER, EXPRESS OR IMPLIED, FOR
