@@ -176,7 +176,25 @@ def check_toml(text: str, what: str) -> None:
 
 
 def default_config() -> Path:
-    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok") / "config.toml"
+    """Grok Build's own file: config.toml in $GROK_HOME, or in .grok of the home folder."""
+    home = os.environ.get("GROK_HOME")
+    if home:
+        return Path(home) / "config.toml"
+    try:
+        return Path.home() / ".grok" / "config.toml"
+    except RuntimeError as error:  # no HOME, or on Windows no USERPROFILE
+        raise ConfigError("cannot tell where your home folder is: name the file with --config") from error
+
+
+def chosen_config(arguments: argparse.Namespace) -> Path:
+    return Path(arguments.config) if arguments.config else default_config()
+
+
+def is_groks_own(config: Path) -> bool:
+    try:
+        return config == Path(os.path.realpath(default_config()))
+    except ConfigError:
+        return False
 
 
 def read(config: Path) -> str:
@@ -210,8 +228,10 @@ def write(config: Path, text: str) -> None:
 
 def grok_loads(expected: list[str]) -> tuple[bool, str]:
     """Whether `grok models` runs, and lists the expected models. The second value is its output."""
+    # The full path, because on Windows a program is found by its extension (grok.exe, grok.cmd).
+    grok = shutil.which("grok") or "grok"
     try:
-        done = subprocess.run(["grok", "models"], check=False, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
+        done = subprocess.run([grok, "models"], check=False, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, str(error)
     output = done.stdout + done.stderr
@@ -230,7 +250,7 @@ def apply(config: Path, new: str, expected: list[str], verify: bool) -> str:
     check_toml(new, "the result")
 
     # Verification needs grok, and only means something when grok reads this very file.
-    verify = verify and shutil.which("grok") is not None and config == Path(os.path.realpath(default_config()))
+    verify = verify and shutil.which("grok") is not None and is_groks_own(config)
     # When grok does not run before the change either, there is nothing to compare the result with.
     comparable = verify and grok_loads([])[0]
 
@@ -255,7 +275,7 @@ def apply(config: Path, new: str, expected: list[str], verify: bool) -> str:
 
 def command_add(arguments: argparse.Namespace) -> int:
     block = render_block(arguments.region)
-    config = Path(arguments.config)
+    config = chosen_config(arguments)
     outcome = apply(config, merge(read(config), block), catalog_models(), arguments.verify)
     print(f"OCI models ({arguments.region}) in {config}: {outcome}.")
     print("Set OCI_GENAI_API_KEY to an OCI Generative AI API key of that region, then run: grok models")
@@ -263,7 +283,7 @@ def command_add(arguments: argparse.Namespace) -> int:
 
 
 def command_remove(arguments: argparse.Namespace) -> int:
-    config = Path(arguments.config)
+    config = chosen_config(arguments)
     if not config.exists():
         print(f"{config} does not exist: nothing to remove.")
         return 0
@@ -285,7 +305,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--region", default=DEFAULT_REGION, help="the OCI region of your API key (default: %(default)s)")
 
     def config(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--config", default=str(default_config()), help="Grok Build's configuration file (default: %(default)s)")
+        command.add_argument("--config", help="Grok Build's configuration file (default: config.toml in $GROK_HOME, or in ~/.grok)")
         command.add_argument("--no-verify", dest="verify", action="store_false", help="do not ask grok to load the result")
 
     add = commands.add_parser("add", help="add the models, or replace the ones added before")

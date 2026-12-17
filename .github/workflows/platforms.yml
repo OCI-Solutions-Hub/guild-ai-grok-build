@@ -1,0 +1,93 @@
+# What can be checked on every operating system without an OCI key. The organization's pipeline
+# (ci.yml) runs the unit tests on Linux only.
+#
+#   unit   the unit tests on Ubuntu, macOS and Windows.
+#   grok   the real Grok Build on the three systems, with no key and no sign-in: the installer
+#          with grok checking its work, and the plugin's manifest, skills and MCP servers.
+#          The tests in which a model works need a key and skip themselves here.
+name: Platforms
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check "pytest>=8.3"
+      - name: Unit tests
+        run: python -m pytest -q
+
+  grok:
+    name: Grok Build, no key (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      GROK_VERSION: "1.0.112"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv and pytest
+        run: |
+          pipx install uv
+          python -m pip install --disable-pip-version-check "pytest>=8.3"
+      - name: Install Grok Build
+        run: |
+          set -euo pipefail
+          curl -fsSL https://x.ai/cli/install.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh" "$GROK_VERSION"
+          binary="$HOME/.grok/bin/grok"
+          if [ -f "$binary.exe" ]; then binary="$(cygpath -m "$binary.exe")"; fi
+          "$binary" --version
+          # The publisher offers no checksum. These are the binaries of this version as first
+          # downloaded on 17 December 2026: a different file under the same version stops here.
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64)   expected=ceafd11e39f97a608b7ff467bc7830a4f2102ae5ca2465445f032c12e2233145 ;;
+            macOS-ARM64) expected=ac589c5944722f099731e54e6e8ed13964c87a84440efc97fe7a73105c04dbd0 ;;
+            Windows-X64) expected=9cd389579967435c9275ce39557fdd8d90bb297cc80e994468b01b5b3f0acb3f ;;
+            *) echo "::error::no checksum recorded for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          if command -v sha256sum >/dev/null; then actual=$(sha256sum "$binary"); else actual=$(shasum -a 256 "$binary"); fi
+          actual=${actual%% *}
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::grok $GROK_VERSION for $RUNNER_OS-$RUNNER_ARCH is $actual, not the recorded $expected"
+            exit 1
+          fi
+          echo "GROK_BIN=$binary" >> "$GITHUB_ENV"
+      - name: The tests that need Grok Build and no key
+        run: python -m pytest tests/integration -m integration -v -rs

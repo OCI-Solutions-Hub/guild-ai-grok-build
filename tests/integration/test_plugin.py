@@ -6,10 +6,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 
 import pytest
 
-from .conftest import WHY_NOT
+from .conftest import WHY_NOT, Grok
 
 
 def test_grok_accepts_the_manifest(grok, plugin_source):
@@ -31,13 +32,41 @@ def test_grok_loads_the_skills_and_the_servers_of_the_installed_plugin(grok_with
     assert servers == {"oci-api", "oci-pricing"}
 
 
-def test_both_servers_start_and_offer_their_tools(grok_with_plugin):
+def started_by_hand(grok: Grok, command: list[str]) -> str:
+    """What a server prints when it is started the way Grok Build starts it and nobody talks to
+    it: the reason, when `grok mcp doctor` only says that the handshake failed."""
+    try:
+        done = subprocess.run(
+            command, check=False, capture_output=True, text=True, env=grok.environment(), stdin=subprocess.DEVNULL, timeout=60
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return str(error)
+    return f"exit {done.returncode}\n{(done.stdout + done.stderr)[-3000:]}"
+
+
+# Oracle's OCI API server 3.0.0 ends with this on Windows, before it answers anything.
+REFUSES_WINDOWS = "OCI API MCP audit logging requires Linux or macOS"
+
+
+def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_source):
+    """On Windows the OCI API server does not start, by its own decision, and the pricing server
+    does. That is what docs/plugin.md says; when the server starts there too, this fails and
+    the section can go."""
     report = grok_with_plugin("mcp", "doctor", "--json").json()
     servers = {server["name"]: server for server in report["servers"]}
+    declared = json.loads((plugin_source / ".mcp.json").read_text())["mcpServers"]
+    wrong = []
     for name, tools in (("oci-api", 2), ("oci-pricing", 3)):
-        checks = {check["label"]: check for check in servers[name]["checks"]}
-        assert servers[name]["healthy"], json.dumps(servers[name]["checks"], indent=1)
-        assert f"{tools} tools discovered" in checks
+        labels = [check["label"] for check in servers[name]["checks"]]
+        works = servers[name]["healthy"] and f"{tools} tools discovered" in labels
+        if name == "oci-api" and os.name == "nt":
+            by_hand = started_by_hand(grok_with_plugin, [declared[name]["command"], *declared[name]["args"]])
+            if works or REFUSES_WINDOWS not in by_hand:
+                wrong.append(f"oci-api on Windows no longer ends with {REFUSES_WINDOWS!r}: update docs/plugin.md\n{by_hand}")
+        elif not works:
+            by_hand = started_by_hand(grok_with_plugin, [declared[name]["command"], *declared[name]["args"]])
+            wrong.append(f"{name}: {json.dumps(servers[name]['checks'])}\nstarted by hand: {by_hand}")
+    assert not wrong, "\n\n".join(wrong)
 
 
 def test_an_oci_model_looks_up_a_price_through_the_pricing_server(grok_with_plugin, driver, tmp_path):
