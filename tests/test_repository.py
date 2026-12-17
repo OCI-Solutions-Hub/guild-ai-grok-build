@@ -291,6 +291,7 @@ def test_the_catalogue_the_installer_reads_is_the_one_in_the_repository():
 
 SECRETS = {
     "an OCI identifier of a tenancy, compartment or user": re.compile(r"ocid1\.(tenancy|compartment|user)\.oc\d\.\.[a-z0-9]{20,}"),
+    "an OCI identifier of a real resource in a region": re.compile(r"ocid1\.[a-z]+\.oc\d\.[a-z]{2,}(-[a-z]+)+-\d\.[a-z0-9]{20,}"),
     "an OCI Generative AI or OpenAI style key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
     "an AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "a GitHub token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),

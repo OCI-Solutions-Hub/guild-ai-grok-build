@@ -1,6 +1,6 @@
 ---
 name: oci-genai-models
-description: Add Oracle Cloud Infrastructure (OCI) Generative AI models to Grok Build's model picker, change their region, remove them, or fix one that fails. Use when the user wants Grok Build to run on models hosted by OCI (GPT-5, Codex, GPT-4.1, gpt-oss, Grok), mentions OCI_GENAI_API_KEY, or gets an API error from a model whose name starts with oci-.
+description: Add Oracle Cloud Infrastructure (OCI) Generative AI models to Grok Build's model picker, change their region, remove them, or fix one that fails. Use when the user wants Grok Build to run on models hosted by OCI (GPT-5, Codex, GPT-4.1, gpt-oss, Grok), on a model of their own on an OCI dedicated AI cluster, mentions OCI_GENAI_API_KEY, or gets an API error from a model whose name starts with oci-.
 ---
 
 # OCI Generative AI models in Grok Build
@@ -37,6 +37,26 @@ a terminal of their own.
 
 To print the tables without changing anything: `python3 <plugin root>/scripts/oci_models.py show --region <region>`.
 To take them out: `python3 <plugin root>/scripts/oci_models.py remove`.
+
+## A model on a dedicated AI cluster
+
+A model the user hosts on a dedicated AI cluster (an imported open-weight model, or a base
+model) is added by the OCID of the cluster's endpoint. Ask for that OCID; it starts with
+`ocid1.generativeaiendpoint.` and names its region. Do not guess one.
+
+```sh
+python3 <plugin root>/scripts/oci_models.py add --region <region> --dedicated <name>=<endpoint OCID>
+```
+
+- `<name>` is what the model is called in Grok Build, for example `oci-qwen`.
+- The endpoint, the on-demand models and the API key must be in the same region; the script
+  refuses an OCID of another region and says which `--region` to pass.
+- Later `add` commands keep it. `remove --dedicated <name>` takes out that one model.
+- If the model's context window is below 128,000 tokens, add `--dedicated-context-window <tokens>`.
+- It runs on `chat_completions`. Whether a model works as a coding agent depends on its chat
+  template and tool calling: have the user try a small task that edits a file and runs it.
+- `404 Authorization failed or requested resource not found`: the OCID is wrong, or the API
+  key belongs to another tenancy or region than the endpoint.
 
 ## When a model fails
 

@@ -13,6 +13,8 @@ work, the plugin's manifest, skills and MCP servers) need no key and no sign-in:
     GROK_BUILD_TEST_MODEL     the catalogue model that drives the plugin tests (default oci-gpt-5-2)
     GROK_BUILD_TEST_OCI_PROFILE  an OCI CLI profile with a valid session or key: also run the
                               one test that calls OCI with it (a read-only `iam region list`)
+    GROK_BUILD_TEST_DEDICATED_ENDPOINT  the OCID of an endpoint of a dedicated AI cluster, in the
+                              region and tenancy of the key: also run the coding task on it
 """
 
 from __future__ import annotations

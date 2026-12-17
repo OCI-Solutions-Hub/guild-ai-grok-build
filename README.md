@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/bc5512af-3cb0-47be-b4d4-66b7b50a7576
 | | What it does | Desktop app | Terminal (`grok`) |
 |---|---|:---:|:---:|
 | **OCI plugin** | Gives the agent Oracle's own tools: it runs OCI CLI commands with your profile and looks up OCI list prices | Yes | Yes |
-| **OCI models** | Adds models hosted by OCI Generative AI to the model picker: GPT-5.5, GPT-5.2, GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20 | No | Yes |
+| **OCI models** | Adds models hosted by OCI Generative AI to the model picker: GPT-5.5, GPT-5.2, GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20, and your own models on dedicated AI clusters | No | Yes |
 
 Open source under the UPL, built on Oracle's MCP servers from
 [oracle/mcp](https://github.com/oracle/mcp). No hooks, no telemetry.
@@ -72,6 +72,16 @@ grok -m oci-gpt-5-5
 
 `grok models` lists them; `/model oci-gpt-5-5` switches inside a session. No xAI sign-in is
 needed, and requests go straight from your machine to the OCI endpoint of your region.
+
+A model of your own on a dedicated AI cluster, an open-weight model you imported for example,
+is added by the OCID of its endpoint, under a name you choose:
+
+```bash
+python3 scripts/oci_models.py add --region us-chicago-1 \
+    --dedicated oci-qwen=ocid1.generativeaiendpoint.oc1.us-chicago-1.<unique part>
+
+grok -m oci-qwen
+```
 
 https://github.com/user-attachments/assets/42ad89c6-58f0-4ff2-b3b2-fe9b69a53774
 
@@ -154,6 +164,12 @@ changes only its own tables in `~/.grok/config.toml`, keeps the previous file as
 models do not work with Grok Build on this endpoint today:
 [docs/models.md](docs/models.md) has the reasons, and how to add a model of your own.
 
+**Dedicated AI clusters.** The same endpoint serves the models you host yourself. One imported
+open-weight model of the Qwen family, on a dedicated AI cluster, wrote a file and ran a
+command through the real `grok` command with an OCI Generative AI API key. Other models
+depend on their chat template and tool calling:
+[what was measured, and how to try yours](docs/models.md#a-model-on-a-dedicated-ai-cluster).
+
 ## Where it runs
 
 | | macOS | Ubuntu 24.04 | Windows |
@@ -174,6 +190,16 @@ Not today. The app's own-key list is OpenAI, Anthropic, Google, Azure OpenAI and
 with no setting for an OCI endpoint, and it sends keys and requests through the vendor's
 servers. The OCI plugin works in the app; the OCI models work in the terminal. See
 [docs/desktop.md](docs/desktop.md).
+
+</details>
+
+<details>
+<summary><b>Can I use an open-weight model on my own dedicated AI cluster?</b></summary>
+
+Yes, in the terminal. Add it by the OCID of the cluster's endpoint with
+`python3 scripts/oci_models.py add --dedicated <name>=<endpoint OCID>`; it sits next to the
+on-demand models and uses the same API key. It was run with one imported Qwen model; try the
+coding task in [docs/models.md](docs/models.md#a-model-on-a-dedicated-ai-cluster) with yours.
 
 </details>
 

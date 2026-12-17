@@ -29,6 +29,9 @@ that edits a file it does not own. The properties it holds to:
 - **It checks its work.** With a stand-in for `grok`: the result is loaded, and the previous
   file comes back when it does not load.
 - **It runs on Python 3.9**, which macOS ships and which has no TOML parser.
+- **Dedicated models follow the same rules.** A model added with `--dedicated` is kept by the
+  next `add` as it is found, removed alone or with the rest, refused when its name, its OCID
+  or its region cannot work, and never dropped without being asked for.
 
 `tests/test_repository.py` keeps the parts in agreement: the manifest and the project
 version, the pinned MCP servers, the skills and the files they point to, the catalogue's
@@ -62,6 +65,7 @@ tool call approved, inside Grok Build's sandbox, in a temporary folder.
 | An OCI model follows the models skill | The agent finds the skill, runs `scripts/oci_models.py show` from the installed plugin and changes no file |
 | The API server uses the profile named in the environment | `OCI_CONFIG_PROFILE` reaches the server though the plugin passes nothing: a made-up OCI configuration and a profile that is not in it, no credentials |
 | An OCI model runs a read-only OCI command | Only with `GROK_BUILD_TEST_OCI_PROFILE=<profile>`: `iam region list` with that profile |
+| A model on a dedicated AI cluster writes a file and runs it | Only with `GROK_BUILD_TEST_DEDICATED_ENDPOINT=<endpoint OCID>`: the installer adds it with `--dedicated`, `grok` lists it, and the coding task is answered by that endpoint and no other. The key must be of the endpoint's tenancy and region |
 
 Where Grok Build's sandbox cannot start (a stock Ubuntu 24.04: see
 [plugin.md](plugin.md#on-ubuntu)), the suite runs the same tests without it, skips the one

@@ -4,6 +4,7 @@ models that are known not to work are tested too, for the error the documents qu
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -11,7 +12,7 @@ import pytest
 
 from scripts import oci_models
 
-from .conftest import SANDBOXED, Grok, new_home, shared_uv_cache
+from .conftest import SANDBOXED, SCRIPTS, Grok, new_home, shared_uv_cache
 
 TASK = "Create a file named hello.py that prints the sum of 2 and 3. Run it with python3. Then tell me exactly what it printed."
 
@@ -31,6 +32,34 @@ def test_a_catalogue_model_writes_a_file_and_runs_it(model, grok, tmp_path):
     # The answer came from the OCI model the catalogue names, and from no other.
     expected = oci_models.tomllib.loads(oci_models.render_block())["model"][model]["model"]
     assert list(result["modelUsage"]) == [expected]
+
+
+@pytest.mark.skipif(
+    not os.environ.get("GROK_BUILD_TEST_DEDICATED_ENDPOINT"),
+    reason="GROK_BUILD_TEST_DEDICATED_ENDPOINT is not set: no dedicated AI cluster to call",
+)
+def test_a_model_on_a_dedicated_cluster_writes_a_file_and_runs_it(grok_binary, key, region, tmp_path):
+    """Added the way the documents say, next to the catalogue, with the key the catalogue uses."""
+    endpoint = os.environ["GROK_BUILD_TEST_DEDICATED_ENDPOINT"]
+    home = new_home(tmp_path / "home")
+    config = home / ".grok" / "config.toml"
+    arguments = ["add", "--region", region, "--config", str(config), "--no-verify", "--dedicated", f"oci-dedicated={endpoint}"]
+    added = subprocess.run([sys.executable, str(SCRIPTS / "oci_models.py"), *arguments], check=False, capture_output=True, text=True)
+    assert added.returncode == 0, added.stderr
+
+    grok = Grok(grok_binary, home, key, shared_uv_cache(), SANDBOXED)
+    listed = grok("models")
+    assert listed.returncode == 0 and "oci-dedicated" in listed.stdout, listed.stdout + listed.stderr
+
+    run = grok.ask(TASK, "oci-dedicated", tmp_path / "work")
+    result = run.json()
+    assert result.get("type") == "result" and not result.get("is_error"), result.get("message") or result
+    written = tmp_path / "work" / "hello.py"
+    assert written.is_file(), f"the dedicated model wrote no hello.py: {result.get('result')}"
+    printed = subprocess.run([sys.executable, str(written)], check=False, capture_output=True, text=True, timeout=30)
+    assert printed.stdout.strip() == "5", f"hello.py printed {printed.stdout!r}"
+    assert "5" in result["result"]
+    assert list(result["modelUsage"]) == [endpoint]
 
 
 # Models and protocols that do not work with Grok Build on this endpoint, with the text of the
