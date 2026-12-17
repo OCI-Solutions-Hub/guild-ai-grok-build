@@ -114,6 +114,15 @@ def test_the_desktop_app_and_the_terminal_get_the_same_plugin(desktop, manifest)
         assert desktop[shared] == manifest[shared], shared
 
 
+def test_the_logo_the_desktop_manifest_names_is_a_square_picture_in_the_repository(desktop):
+    """The app and its marketplace show the logo on a square plate: the Oracle logo, as on the
+    GitHub organizations this repository belongs to."""
+    logo = (REPO / desktop["logo"]).read_bytes()
+    assert logo.startswith(b"\x89PNG\r\n\x1a\n")
+    width, height = int.from_bytes(logo[16:20], "big"), int.from_bytes(logo[20:24], "big")
+    assert width == height >= 256
+
+
 def test_the_desktop_manifest_points_at_the_one_file_of_servers(desktop):
     """The desktop app looks for `mcp.json` and the terminal for `.mcp.json`; the manifest sends the
     desktop app to the terminal's file so that there is one list of servers, not two."""
