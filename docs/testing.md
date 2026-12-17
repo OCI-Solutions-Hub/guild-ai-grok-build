@@ -60,6 +60,7 @@ tool call approved, inside Grok Build's sandbox, in a temporary folder.
 | grok loads the skills and the servers | After `grok plugin install --trust` of a copy of the repository: enabled, trusted, two skills, two servers |
 | Both servers start and offer their tools | `grok mcp doctor` after `scripts/prepare-mcp-servers.sh` |
 | An OCI model looks up a price | A real call to `oci-pricing`, and the price in the answer is the one the tool returned |
+| Every catalogue model uses the plugin's tools, three times over | The reason Grok 4.7 and 4.6 are not in the catalogue: they passed the coding task and failed about half of these |
 | An OCI model reads command help | A real call to `oci-api`, without OCI credentials |
 | Without the sandbox profile the servers are cut off | The reason [plugin.md](plugin.md#with-a-sandbox) exists |
 | An OCI model follows the models skill | The agent finds the skill, runs `scripts/oci_models.py show` from the installed plugin and changes no file |
@@ -74,7 +75,7 @@ test that is about the sandbox, and says so in the first lines of its output.
 
 Settings: `OCI_GENAI_REGION` (default `us-chicago-1`), `GROK_BIN` (default: `grok` on the
 PATH), `GROK_BUILD_TEST_MODEL` (the model that drives the plugin tests, default
-`oci-gpt-5-2`).
+`oci-grok-4-20`).
 
 A run makes about twenty short model sessions. The prompts are fixed and the checks look at
 tool calls and files rather than wording, but a model can still take an unexpected path: read

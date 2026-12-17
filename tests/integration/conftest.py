@@ -10,7 +10,7 @@ work, the plugin's manifest, skills and MCP servers) need no key and no sign-in:
 
     OCI_GENAI_REGION          the region of the key (default us-chicago-1)
     GROK_BIN                  the grok command to test (default: the one on the PATH)
-    GROK_BUILD_TEST_MODEL     the catalogue model that drives the plugin tests (default oci-gpt-5-2)
+    GROK_BUILD_TEST_MODEL     the catalogue model that drives the plugin tests (default oci-grok-4-20)
     GROK_BUILD_TEST_OCI_PROFILE  an OCI CLI profile with a valid session or key: also run the
                               one test that calls OCI with it (a read-only `iam region list`)
     GROK_BUILD_TEST_DEDICATED_ENDPOINT  the OCID of an endpoint of a dedicated AI cluster, in the
@@ -24,7 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -122,8 +122,8 @@ class Grok:
 
     binary: str
     home: Path
-    key: str
-    extra_env: dict
+    key: str = field(repr=False)  # pytest prints a fixture's repr when a test fails: never the key
+    extra_env: dict = field(repr=False)
     sandboxed: bool = True
 
     def environment(self) -> dict:
@@ -280,4 +280,4 @@ def grok_with_plugin(grok, plugin_source) -> Grok:
 @pytest.fixture(scope="session")
 def driver() -> str:
     """The catalogue model that drives the tests of the plugin."""
-    return os.environ.get("GROK_BUILD_TEST_MODEL", "oci-gpt-5-2")
+    return os.environ.get("GROK_BUILD_TEST_MODEL", "oci-grok-4-20")

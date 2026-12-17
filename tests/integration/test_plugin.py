@@ -10,6 +10,8 @@ import subprocess
 
 import pytest
 
+from scripts import oci_models
+
 from .conftest import WHY_NOT, Grok
 
 
@@ -83,6 +85,26 @@ def test_an_oci_model_looks_up_a_price_through_the_pricing_server(grok_with_plug
     assert answers[-1]["currencyCode"] == "USD"
     # The answer the person reads carries what the tool returned, not a figure of the model's own.
     assert str(answers[-1]["value"]) in run.text(), run.describe()
+
+
+@pytest.mark.parametrize("model", oci_models.catalog_models())
+def test_every_catalogue_model_uses_the_plugins_tools_three_times_over(model, grok_with_plugin, tmp_path):
+    """A model can pass the coding task, one tool call at a time, and still fail when a turn asks
+    for several tools: Grok 4.7 and 4.6 did, in about half of their sessions, with "tool_call_id
+    ... not found in 'tool_calls' of previous message" (docs/models.md). One good answer does not
+    show that, so each model answers three times."""
+    question = "What is the list price of OCI part number B93113? Use the pricing tools. Answer in one line of plain text."
+    failed = []
+    for attempt in range(3):
+        run = grok_with_plugin.ask(question, model, tmp_path / str(attempt), sandbox="oci", stream=True)
+        priced = [
+            result
+            for result in run.tool_results()
+            if result.get("server_name") == "oci-pricing" and "OkayOutput" in result.get("output", {})
+        ]
+        if run.returncode != 0 or not priced or not run.text().strip():
+            failed.append(f"attempt {attempt + 1}: {run.describe()}\n{run.stdout[-600:]}")
+    assert not failed, f"{model} failed {len(failed)} of 3 times:\n" + "\n\n".join(failed)
 
 
 def test_an_oci_model_reads_command_help_through_the_api_server(grok_with_plugin, driver, tmp_path):

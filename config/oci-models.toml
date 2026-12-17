@@ -1,46 +1,41 @@
-# OCI Generative AI models for Grok Build. `scripts/add-oci-models.sh` copies this block
+# OCI Generative AI models for Grok Build. `scripts/oci_models.py add` copies this block
 # into ~/.grok/config.toml; you can also paste it there by hand.
 #
 # The key is read from the environment variable OCI_GENAI_API_KEY: an OCI Generative AI
 # API key, which belongs to one region. Change the region in base_url to the key's region.
 #
-# Each model names its protocol. OCI serves the Codex models only on `responses`, and
-# gpt-4.1, gpt-oss and Grok only work here on `chat_completions`.
+# These are the chat models Oracle documents for every tenancy that work with Grok Build,
+# the plugin's tools included. Grok 4.7 and 4.6 are left out: docs/models.md says why.
+# Each model names its protocol: the Grok and gpt-oss models work here on `chat_completions`
+# and fail on `responses`.
 #
-# context_window tells Grok Build when to compact a long session. Except for gpt-4.1 the
-# values are a safe lower bound, not the model's limit: raise them to the documented window.
+# context_window tells Grok Build when to compact a long session. The values are a safe lower
+# bound, not the models' limits: raise them to the documented window if you need the room.
 
 [model_providers.oci]
 base_url = "https://inference.generativeai.us-chicago-1.oci.oraclecloud.com/openai/v1"
 env_key = "OCI_GENAI_API_KEY"
 
-[model.oci-gpt-5-5]
-model = "openai.gpt-5.5"
+[model.oci-grok-4-3]
+model = "xai.grok-4.3"
 model_provider = "oci"
-name = "GPT-5.5 (OCI)"
-api_backend = "responses"
-context_window = 128000
-
-[model.oci-gpt-5-2]
-model = "openai.gpt-5.2"
-model_provider = "oci"
-name = "GPT-5.2 (OCI)"
-api_backend = "responses"
-context_window = 128000
-
-[model.oci-gpt-5-3-codex]
-model = "openai.gpt-5.3-codex"
-model_provider = "oci"
-name = "GPT-5.3 Codex (OCI)"
-api_backend = "responses"
-context_window = 128000
-
-[model.oci-gpt-4-1]
-model = "openai.gpt-4.1"
-model_provider = "oci"
-name = "GPT-4.1 (OCI)"
+name = "Grok 4.3 (OCI)"
 api_backend = "chat_completions"
-context_window = 1000000
+context_window = 128000
+
+[model.oci-grok-4-20]
+model = "xai.grok-4.20-0309-non-reasoning"
+model_provider = "oci"
+name = "Grok 4.20 (OCI)"
+api_backend = "chat_completions"
+context_window = 128000
+
+[model.oci-grok-4-20-reasoning]
+model = "xai.grok-4.20-0309-reasoning"
+model_provider = "oci"
+name = "Grok 4.20 Reasoning (OCI)"
+api_backend = "chat_completions"
+context_window = 128000
 
 [model.oci-gpt-oss-120b]
 model = "openai.gpt-oss-120b"
@@ -49,9 +44,9 @@ name = "gpt-oss-120b (OCI)"
 api_backend = "chat_completions"
 context_window = 128000
 
-[model.oci-grok-4-20]
-model = "xai.grok-4.20-0309-non-reasoning"
+[model.oci-gpt-oss-20b]
+model = "openai.gpt-oss-20b"
 model_provider = "oci"
-name = "Grok 4.20 (OCI)"
+name = "gpt-oss-20b (OCI)"
 api_backend = "chat_completions"
 context_window = 128000

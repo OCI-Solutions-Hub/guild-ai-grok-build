@@ -5,13 +5,13 @@
 # Oracle Cloud Infrastructure for Grok Build
 
 **Bring OCI into Grok Build, the AI coding agent formerly called Cursor.**<br>
-Ask about your cloud, price it, and run the agent on models hosted by OCI Generative AI.
+Ask about your cloud, price it, and run the agent on models from OCI Generative AI.
 
 [![CI](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/ci.yml/badge.svg)](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/ci.yml)
 [![Platforms](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/platforms.yml/badge.svg)](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/platforms.yml)
 [![License: UPL-1.0](https://img.shields.io/badge/license-UPL--1.0-blue.svg)](LICENSE.txt)
 
-[Quick start](#quick-start) · [What you can ask](#what-you-can-ask) · [How it works](#how-it-works) · [Models](#models-hosted-by-oci) · [FAQ](#faq) · [Guides](#guides)
+[Quick start](#quick-start) · [What you can ask](#what-you-can-ask) · [How it works](#how-it-works) · [Models](#oci-generative-ai-models) · [FAQ](#faq) · [Guides](#guides)
 
 </div>
 
@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/bc5512af-3cb0-47be-b4d4-66b7b50a7576
 | | What it does | Desktop app | Terminal (`grok`) |
 |---|---|:---:|:---:|
 | **OCI plugin** | Gives the agent Oracle's own tools: it runs OCI CLI commands with your profile and looks up OCI list prices | Yes | Yes |
-| **OCI models** | Adds models hosted by OCI Generative AI to the model picker: GPT-5.5, GPT-5.2, GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20, and your own models on dedicated AI clusters | No | Yes |
+| **OCI models** | Adds OCI Generative AI models to the model picker: Grok 4.3 and 4.20, gpt-oss-120b and gpt-oss-20b, and your own models on dedicated AI clusters | No | Yes |
 
 Open source under the UPL, built on Oracle's MCP servers from
 [oracle/mcp](https://github.com/oracle/mcp). No hooks, no telemetry.
@@ -58,7 +58,7 @@ grok mcp doctor
 `grok mcp doctor` ends with `Found 2 healthy, 0 failing.` On Windows, run
 `python scripts\prepare_mcp_servers.py` in place of the `.sh` script.
 
-### Models hosted by OCI, in the terminal
+### OCI Generative AI models, in the terminal
 
 From the same clone, with an
 [OCI Generative AI API key](docs/models.md#the-api-key):
@@ -67,10 +67,10 @@ From the same clone, with an
 python3 scripts/oci_models.py add --region us-chicago-1   # the region of your API key
 export OCI_GENAI_API_KEY=...                               # in your shell profile
 
-grok -m oci-gpt-5-5
+grok -m oci-grok-4-3
 ```
 
-`grok models` lists them; `/model oci-gpt-5-5` switches inside a session. No xAI sign-in is
+`grok models` lists them; `/model oci-gpt-oss-120b` switches inside a session. No xAI sign-in is
 needed, and requests go straight from your machine to the OCI endpoint of your region.
 
 A model of your own on a dedicated AI cluster, an open-weight model you imported for example,
@@ -83,7 +83,7 @@ python3 scripts/oci_models.py add --region us-chicago-1 \
 grok -m oci-qwen
 ```
 
-https://github.com/user-attachments/assets/42ad89c6-58f0-4ff2-b3b2-fe9b69a53774
+https://github.com/user-attachments/assets/62fd671f-4d8b-45e4-bec9-3c4013bfc3e2
 
 ## What you can ask
 
@@ -147,18 +147,22 @@ If you run Grok Build with `--sandbox`, the servers need a sandbox profile:
 
 </details>
 
-## Models hosted by OCI
+## OCI Generative AI models
 
-| Name in Grok Build | OCI model | Protocol |
-|---|---|---|
-| `oci-gpt-5-5` | `openai.gpt-5.5` | Responses |
-| `oci-gpt-5-2` | `openai.gpt-5.2` | Responses |
-| `oci-gpt-5-3-codex` | `openai.gpt-5.3-codex` | Responses |
-| `oci-gpt-4-1` | `openai.gpt-4.1` | Chat Completions |
-| `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | Chat Completions |
-| `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | Chat Completions |
+| Name in Grok Build | OCI model |
+|---|---|
+| `oci-grok-4-3` | `xai.grok-4.3` |
+| `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` |
+| `oci-grok-4-20-reasoning` | `xai.grok-4.20-0309-reasoning` |
+| `oci-gpt-oss-120b` | `openai.gpt-oss-120b` |
+| `oci-gpt-oss-20b` | `openai.gpt-oss-20b` |
 
-Each of them wrote a file and ran a command through the real `grok` command. The installer
+They are chat models Oracle documents for every tenancy:
+[xAI Grok](https://docs.oracle.com/en-us/iaas/Content/generative-ai/xai-models.htm) and
+[OpenAI gpt-oss](https://docs.oracle.com/en-us/iaas/Content/generative-ai/openai-models.htm).
+Each of them wrote a file, ran a command and used the plugin's tools through the real `grok`
+command, time after time. Grok 4.7 and 4.6 are left out because they failed in about half of
+the sessions that used the plugin's tools. The installer
 changes only its own tables in `~/.grok/config.toml`, keeps the previous file as
 `config.toml.bak`, and puts it back if `grok` cannot load the result. Gemini, Llama and Cohere
 models do not work with Grok Build on this endpoint today:
@@ -210,6 +214,11 @@ From `grok` on your machine to the OCI Generative AI endpoint of your region. Th
 in the environment variable `OCI_GENAI_API_KEY`; the installer never writes it to a file. The models
 were tested with no xAI sign-in and with telemetry off; what else the CLI sends was not
 inspected.
+
+Oracle's documentation says that xAI hosts the Grok models outside OCI Generative AI:
+[xAI Grok Regions and Request Routing](https://docs.oracle.com/en-us/iaas/Content/generative-ai/xai-grok-regions.htm)
+says where a request is processed. A model on your own dedicated AI cluster runs in your
+tenancy.
 
 </details>
 
