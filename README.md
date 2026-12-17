@@ -1,110 +1,127 @@
+<div align="center">
+
+<img src="assets/logo.png" width="96" alt="Oracle">
+
 # Oracle Cloud Infrastructure for Grok Build
 
-Use Oracle Cloud Infrastructure (OCI) from [Grok Build](https://x.ai/cli), the AI coding agent
-formerly called Cursor, in its desktop app and in the terminal:
+**Bring OCI into Grok Build, the AI coding agent formerly called Cursor.**<br>
+Ask about your cloud, price it, and run the agent on models hosted by OCI Generative AI.
 
-- **Ask about your cloud.** The OCI plugin gives the agent Oracle's own tools: it runs OCI CLI
-  commands with your profile and looks up OCI list prices.
-- **Run the agent on models hosted by OCI.** Add OCI Generative AI models (GPT-5.5, GPT-5.2,
-  GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20) to the `grok` model picker. Requests go
-  straight to the OCI endpoint of your region.
+[![CI](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/ci.yml/badge.svg)](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/ci.yml)
+[![Platforms](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/platforms.yml/badge.svg)](https://github.com/OCI-Solutions-Hub/guild-ai-grok-build/actions/workflows/platforms.yml)
+[![License: UPL-1.0](https://img.shields.io/badge/license-UPL--1.0-blue.svg)](LICENSE.txt)
 
-![The OCI plugin in the Grok Build desktop app: its page, then a price lookup](docs/media/desktop.gif)
+[Quick start](#quick-start) · [What you can ask](#what-you-can-ask) · [How it works](#how-it-works) · [Models](#models-hosted-by-oci) · [FAQ](#faq) · [Guides](#guides)
 
-| | Terminal (`grok`) | Desktop app |
-|---|---|---|
-| OCI plugin: tools and skills | Yes | Yes |
-| OCI Generative AI models | Yes | No: the app has no setting for an OCI endpoint |
+</div>
 
-## Install
+https://github.com/user-attachments/assets/fc116676-8098-4db0-86e3-3ab8b7587ebf
 
-### The plugin, in the desktop app
+## What you get
 
-You need the Grok Build desktop app and [`uv`](https://docs.astral.sh/uv/).
+| | What it does | Desktop app | Terminal (`grok`) |
+|---|---|:---:|:---:|
+| **OCI plugin** | Gives the agent Oracle's own tools: it runs OCI CLI commands with your profile and looks up OCI list prices | Yes | Yes |
+| **OCI models** | Adds models hosted by OCI Generative AI to the model picker: GPT-5.5, GPT-5.2, GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20 | No | Yes |
+
+Open source under the UPL, built on Oracle's MCP servers from
+[oracle/mcp](https://github.com/oracle/mcp). No hooks, no telemetry.
+
+## Quick start
+
+You need [`uv`](https://docs.astral.sh/uv/) for the plugin. Pick where you use Grok Build.
+
+### Desktop app
 
 ```bash
 git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git ~/.cursor/plugins/local/oci
-~/.cursor/plugins/local/oci/scripts/prepare-mcp-servers.sh    # once: downloads the two servers
+~/.cursor/plugins/local/oci/scripts/prepare-mcp-servers.sh
 ```
 
-Start the app, or restart it if it was open. The plugin is under **Customize**, **Manage**:
+Restart the app. The plugin is under **Customize**, **Manage**, with its two servers and two
+skills:
 
-![The plugin's page in the desktop app](docs/images/desktop-plugin.png)
+<img src="docs/images/desktop-plugin.png" width="760" alt="The OCI plugin's page in the Grok Build desktop app">
 
-More, including Ubuntu notes: [docs/desktop.md](docs/desktop.md).
-
-### The plugin, in the terminal
-
-You need the [`grok`](https://x.ai/cli) command and [`uv`](https://docs.astral.sh/uv/).
+### Terminal
 
 ```bash
 git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git
 cd guild-ai-grok-build
 
 grok plugin install . --trust
-scripts/prepare-mcp-servers.sh     # once: downloads the two servers
-grok mcp doctor                    # both servers: healthy
+scripts/prepare-mcp-servers.sh
+grok mcp doctor
 ```
 
-Without a clone, `grok plugin install OCI-Solutions-Hub/guild-ai-grok-build --trust` installs
-the same plugin from GitHub. On Windows the prepare step is
-`python scripts\prepare_mcp_servers.py`. More: [docs/plugin.md](docs/plugin.md).
+`grok mcp doctor` ends with `Found 2 healthy, 0 failing.` On Windows the second command is
+`python scripts\prepare_mcp_servers.py`.
 
-### OCI models, in the terminal
+### Models hosted by OCI, in the terminal
 
-You need the `grok` command, `python3` (3.9 or later) and an OCI Generative AI API key.
-From the clone:
+From the same clone, with an
+[OCI Generative AI API key](docs/models.md#the-api-key):
 
 ```bash
 python3 scripts/oci_models.py add --region us-chicago-1   # the region of your API key
-export OCI_GENAI_API_KEY=...                               # in your shell profile, not in a file here
+export OCI_GENAI_API_KEY=...                               # in your shell profile
 
-grok models                # lists the oci-* models
-grok -m oci-gpt-5-5        # or /model oci-gpt-5-5 inside a session
+grok -m oci-gpt-5-5
 ```
 
-An OCI Generative AI API key is not an OCI IAM API key:
-[docs/models.md](docs/models.md#the-api-key) says how to get one and which IAM policy it
-needs. No xAI sign-in is needed to use these models.
+`grok models` lists them; `/model oci-gpt-5-5` switches inside a session. No xAI sign-in is
+needed, and requests go straight from your machine to the OCI endpoint of your region.
 
-## Use it
+https://github.com/user-attachments/assets/ef91935c-876b-4e81-912d-82de1c94ac6b
 
-Ask in plain words, in the app or in a `grok` session:
+## What you can ask
 
-- *"What does OCI part number B93113 cost in USD?"*
-- *"What does a 2 OCPU, 16 GB E4 Flex machine cost per month?"*
-- *"List the compute instances in compartment X."*
-- *"Which regions is my tenancy subscribed to?"*
+In the app or in a `grok` session, in plain words:
 
-![A price lookup in the desktop app](docs/images/desktop-chat.png)
+| Ask | What happens | Needs |
+|---|---|---|
+| *"What does OCI part number B93113 cost in USD?"* | `oci-pricing` reads Oracle's public price list | nothing |
+| *"What does a 2 OCPU, 16 GB E4 Flex machine cost per month?"* | `oci-pricing` finds the parts, the agent does the sum | nothing |
+| *"Which regions is my tenancy subscribed to?"* | `oci-api` runs a read-only OCI CLI command | your OCI CLI profile |
+| *"List the compute instances in compartment X."* | `oci-api` runs a read-only OCI CLI command | your OCI CLI profile |
+| *"Create a bucket named logs in compartment X."* | The plugin's skill has the agent show you the command and wait for your yes | your OCI CLI profile |
 
-In the terminal, from adding the models to an answer from a model hosted on OCI
-([the same as a video](docs/media/terminal.mp4)):
+<img src="docs/images/desktop-chat.png" width="760" alt="A price lookup in the Grok Build desktop app">
 
-![The terminal: models added, plugin installed, a price lookup by an OCI-hosted model](docs/media/terminal.gif)
+Questions about your tenancy use the OCI CLI profile named by `OCI_CONFIG_PROFILE`, or
+`DEFAULT`. The agent acts with that profile's permissions and nothing more.
 
-Prices need no credentials. Questions about your tenancy use your OCI CLI profile: the one
-named by `OCI_CONFIG_PROFILE`, or `DEFAULT`. The plugin's skill tells the agent to read
-freely, and to show you the command and wait for a yes before anything that creates, changes
-or deletes.
+## How it works
 
-## What is in the plugin
+```mermaid
+flowchart LR
+    subgraph machine["Your machine"]
+        GB["Grok Build<br/>desktop app or grok"]
+        subgraph plugin["OCI plugin"]
+            SK["Skills<br/>oci-cloud, oci-genai-models"]
+            API["oci-api<br/>MCP server"]
+            PR["oci-pricing<br/>MCP server"]
+        end
+        GB --> SK
+        GB --> API
+        GB --> PR
+    end
+    API -- "OCI CLI, your profile" --> TEN["Your OCI tenancy"]
+    PR -- "no credentials" --> LIST["Oracle's public price list"]
+    GB -. "grok only: your OCI Generative AI key" .-> GENAI["OCI Generative AI<br/>in your region"]
+```
 
 | Part | What it does | Credentials |
 |---|---|---|
 | MCP server `oci-pricing` | Looks up OCI list prices by part number or name | none |
 | MCP server `oci-api` | Runs OCI CLI commands and reads their help | your OCI CLI profile |
-| Skill `oci-cloud` | How to use both servers: read first, ask before any change | |
+| Skill `oci-cloud` | Tells the agent how to use both servers: read first, ask before any change | |
 | Skill `oci-genai-models` | Adds, moves and repairs the OCI models | |
 
-Both servers are Oracle's, from [oracle/mcp](https://github.com/oracle/mcp), each pinned to
-one version. `oci-api` acts with your own OCI permissions; Grok Build's own permission
-prompts apply as well. If you run Grok Build with `--sandbox`, the servers need a sandbox
-profile: [docs/plugin.md](docs/plugin.md#with-a-sandbox).
+Both servers are Oracle's, each pinned to one version, and run on your machine.
 
-### What the plugin connects to
-
-Stated in full, because a plugin runs on your machine:
+<details>
+<summary><b>Everything the plugin connects to</b></summary>
 
 | What | Connects to | With |
 |---|---|---|
@@ -112,11 +129,14 @@ Stated in full, because a plugin runs on your machine:
 | `oci-pricing` | Oracle's public price list, `apexapps.oracle.com` | nothing |
 | `oci-api` | The OCI API endpoints your commands address, through the OCI CLI | your OCI CLI profile |
 
-
 The plugin has no hooks, runs nothing at install time and sends no telemetry. `oci-api` runs
 `oci` commands and nothing else, and keeps an audit log of them in `~/.oci-api-mcp-server/`.
+If you run Grok Build with `--sandbox`, the servers need a sandbox profile:
+[docs/plugin.md](docs/plugin.md#with-a-sandbox).
 
-## The OCI models
+</details>
+
+## Models hosted by OCI
 
 | Name in Grok Build | OCI model | Protocol |
 |---|---|---|
@@ -127,45 +147,82 @@ The plugin has no hooks, runs nothing at install time and sends no telemetry. `o
 | `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | Chat Completions |
 | `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | Chat Completions |
 
+Each of them wrote a file and ran a command through the real `grok` command. The installer
+changes only its own tables in `~/.grok/config.toml`, keeps the previous file as
+`config.toml.bak`, and puts it back if `grok` cannot load the result. Gemini, Llama and Cohere
+models do not work with Grok Build on this endpoint today:
+[docs/models.md](docs/models.md) has the reasons, and how to add a model of your own.
 
-Each of them wrote a file and ran a command through the real CLI. The installer changes only
-the tables it owns in `~/.grok/config.toml`, keeps the previous file as `config.toml.bak`, and
-puts it back if `grok` cannot load the result; `remove` takes the models out and `show` prints
-the tables. Gemini, Llama and Cohere models do not work with Grok Build on this endpoint
-today: [docs/models.md](docs/models.md) has the reasons, and how to add a model of your own.
-
-## Where it has been run
+## Where it runs
 
 | | macOS | Ubuntu 24.04 | Windows |
 |---|---|---|---|
 | Plugin in the terminal | Yes | Yes | `oci-pricing` works; Oracle's `oci-api` server does not start on Windows |
 | OCI models in the terminal | Yes | Yes | The installer works; no model session was run |
-| Plugin in the desktop app | Not run | Yes | Not run |
+| Plugin in the desktop app | Not run yet | Yes | Not run yet |
 
-With Grok Build CLI 1.0.112 and desktop app 3.35.4, against `us-chicago-1`, in December 2026.
-On Ubuntu, `grok --sandbox` needs a change by an administrator first:
-[docs/plugin.md](docs/plugin.md#on-ubuntu). Windows: [docs/plugin.md](docs/plugin.md#on-windows).
+Run with Grok Build CLI 1.0.112 and desktop app 3.35.4 against `us-chicago-1`, December 2026.
+Notes for [Ubuntu](docs/plugin.md#on-ubuntu) and [Windows](docs/plugin.md#on-windows).
 
-## Limits
+## FAQ
 
-- **OCI models in the desktop app.** Its own-key list is OpenAI, Anthropic, Google, Azure
-  OpenAI and AWS Bedrock, and it sends keys and requests through the vendor's servers: see
-  [docs/desktop.md](docs/desktop.md).
-- **Marketplaces.** The plugin installs from this repository. It has been submitted to the
-  terminal's catalogue
-  ([xai-org/plugin-marketplace#2803](https://github.com/xai-org/plugin-marketplace/pull/2803))
-  and to the desktop app's marketplace; both are waiting for review and neither lists it yet.
-- **What else the CLI sends.** The models were tested with no xAI sign-in and with telemetry
-  off, but the CLI's network traffic was not inspected.
+<details>
+<summary><b>Can I use OCI models in the desktop app?</b></summary>
 
-## Documentation
+Not today. The app's own-key list is OpenAI, Anthropic, Google, Azure OpenAI and AWS Bedrock,
+with no setting for an OCI endpoint, and it sends keys and requests through the vendor's
+servers. The OCI plugin works in the app; the OCI models work in the terminal. See
+[docs/desktop.md](docs/desktop.md).
+
+</details>
+
+<details>
+<summary><b>Where do my prompts and my key go when I use an OCI model?</b></summary>
+
+From `grok` on your machine to the OCI Generative AI endpoint of your region. The key stays
+in the environment variable `OCI_GENAI_API_KEY`; the installer never writes it to a file. The models
+were tested with no xAI sign-in and with telemetry off; what else the CLI sends was not
+inspected.
+
+</details>
+
+<details>
+<summary><b>Can the agent change or delete things in my tenancy?</b></summary>
+
+Only what your OCI CLI profile may do, and the plugin's skill tells the agent to show you the
+command and wait for a yes before anything that creates, changes or deletes. Grok Build's own
+permission prompts apply as well. Use a profile whose IAM policies fit the work.
+
+</details>
+
+<details>
+<summary><b>Is it in the Grok Build marketplaces?</b></summary>
+
+Submitted to both, listed in neither yet: the terminal's catalogue
+([xai-org/plugin-marketplace#2803](https://github.com/xai-org/plugin-marketplace/pull/2803))
+and the desktop app's marketplace. Until then it installs from this repository, as above.
+
+</details>
+
+<details>
+<summary><b>How do I remove it?</b></summary>
+
+```bash
+grok plugin uninstall oci               # the plugin, in the terminal
+python3 scripts/oci_models.py remove    # the OCI models
+rm -rf ~/.cursor/plugins/local/oci      # the plugin, in the desktop app
+```
+
+</details>
+
+## Guides
 
 | | |
 |---|---|
-| [docs/models.md](docs/models.md) | The models, the API key and its IAM policy, regions, errors |
-| [docs/plugin.md](docs/plugin.md) | The plugin in the terminal: credentials, sandbox, Ubuntu, Windows |
-| [docs/desktop.md](docs/desktop.md) | The plugin in the desktop app |
-| [docs/testing.md](docs/testing.md) | What is tested and how to run the tests |
+| [The models](docs/models.md) | The API key and its IAM policy, regions, errors, adding a model |
+| [The plugin in the terminal](docs/plugin.md) | Credentials, sandbox, Ubuntu, Windows |
+| [The plugin in the desktop app](docs/desktop.md) | Install, sign-in on Ubuntu, what was run |
+| [Testing](docs/testing.md) | What is tested and how to run the tests |
 
 ## Project
 
