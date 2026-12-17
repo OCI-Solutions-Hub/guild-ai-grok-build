@@ -9,11 +9,11 @@ from pathlib import Path
 
 from scripts import oci_models
 
-from .conftest import SCRIPTS
+from .conftest import SCRIPTS, clean_environment
 
 
 def installer(home: Path, grok_binary: str, *arguments: str) -> subprocess.CompletedProcess:
-    environment = {"HOME": str(home), "PATH": f"{Path(grok_binary).parent}:/usr/bin:/bin"}
+    environment = clean_environment(home, str(Path(grok_binary).parent))
     return subprocess.run(
         [sys.executable, str(SCRIPTS / "oci_models.py"), *arguments], check=False, capture_output=True, text=True, env=environment
     )
@@ -26,9 +26,7 @@ def test_the_installer_adds_the_models_and_grok_confirms_it_loads_them(grok_bina
     assert added.returncode == 0, added.stderr
     assert "written, and Grok Build loads it" in added.stdout
 
-    listed = subprocess.run(
-        [grok_binary, "models"], check=False, capture_output=True, text=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"}
-    )
+    listed = subprocess.run([grok_binary, "models"], check=False, capture_output=True, text=True, env=clean_environment(tmp_path))
     assert listed.returncode == 0, listed.stderr
     for model in oci_models.catalog_models():
         assert model in listed.stdout
@@ -47,7 +45,5 @@ def test_the_installer_adds_the_models_and_grok_confirms_it_loads_them(grok_bina
     removed = installer(tmp_path, grok_binary, "remove")
     assert removed.returncode == 0, removed.stderr
     assert "model_providers" not in config.read_text()
-    after = subprocess.run(
-        [grok_binary, "models"], check=False, capture_output=True, text=True, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"}
-    )
+    after = subprocess.run([grok_binary, "models"], check=False, capture_output=True, text=True, env=clean_environment(tmp_path))
     assert after.returncode == 0 and "oci-" not in after.stdout

@@ -2,7 +2,9 @@
 AI, in a home folder made for the run, so nothing of the developer's own Grok Build, Claude or
 Cursor settings is read and nothing of theirs is changed.
 
-They run when `grok` is installed and OCI_GENAI_API_KEY is set, and are skipped otherwise:
+They run when `grok` is installed. The tests in which a model works also need
+OCI_GENAI_API_KEY and are skipped without it; the others (the installer with grok checking its
+work, the plugin's manifest, skills and MCP servers) need no key and no sign-in:
 
     OCI_GENAI_API_KEY=... make integration
 
@@ -33,6 +35,30 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if Path(str(item.fspath)).parent == Path(__file__).parent:
             item.add_marker(pytest.mark.integration)
+
+
+def clean_environment(home: Path, *folders: str) -> dict:
+    """An environment with `home` as the home folder and nothing of the developer's own, on the
+    PATH the given folders and the system's."""
+    if os.name != "nt":
+        return {"HOME": str(home), "PATH": os.pathsep.join([*folders, "/usr/bin", "/bin", "/usr/sbin", "/sbin"]), "TERM": "xterm-256color"}
+    windows = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    roaming, local = home / "AppData" / "Roaming", home / "AppData" / "Local"
+    for folder in (roaming, local / "Temp"):
+        folder.mkdir(parents=True, exist_ok=True)
+    return {
+        "USERPROFILE": str(home),
+        "HOME": str(home),
+        "APPDATA": str(roaming),
+        "LOCALAPPDATA": str(local),
+        "TEMP": str(local / "Temp"),
+        "TMP": str(local / "Temp"),
+        "SYSTEMROOT": windows,
+        "SYSTEMDRIVE": os.environ.get("SYSTEMDRIVE", "C:"),
+        "COMSPEC": os.environ.get("COMSPEC", windows + r"\System32\cmd.exe"),
+        "PATHEXT": os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
+        "PATH": os.pathsep.join([*folders, windows + r"\System32", windows]),
+    }
 
 
 @dataclass
@@ -103,12 +129,9 @@ class Grok:
         uvx = shutil.which("uvx")
         if uvx:
             path.append(str(Path(uvx).parent))
-        environment = {
-            "HOME": str(self.home),
-            "PATH": os.pathsep.join([*path, str(Path(sys.executable).parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
-            "TERM": "xterm-256color",
-            "OCI_GENAI_API_KEY": self.key,
-        }
+        environment = clean_environment(self.home, *path, str(Path(sys.executable).parent))
+        if self.key:
+            environment["OCI_GENAI_API_KEY"] = self.key
         environment.update(self.extra_env)
         return environment
 
@@ -131,6 +154,8 @@ class Grok:
     def ask(self, prompt: str, model: str, cwd: Path, *, sandbox: str = "workspace", stream: bool = False, turns: int = 10) -> Run:
         """One prompt without a person present: every tool call is approved, inside a sandbox
         where this machine can start one (see `sandbox_starts`)."""
+        if not self.key:
+            pytest.skip("OCI_GENAI_API_KEY is not set: no model to ask")
         cwd.mkdir(parents=True, exist_ok=True)
         output = "streaming-json" if stream else "json"
         inside = ["--sandbox", sandbox] if self.sandboxed else []
@@ -201,8 +226,9 @@ def shared_uv_cache() -> dict:
 
 
 @pytest.fixture(scope="session")
-def grok(grok_binary, key, region, tmp_path_factory) -> Grok:
-    """grok with the models of the catalogue, added the way the README says, and no xAI sign-in."""
+def grok(grok_binary, region, tmp_path_factory) -> Grok:
+    """grok with the models of the catalogue, added the way the README says, and no xAI sign-in.
+    With the key when there is one: what needs a model asks for it, the rest runs without."""
     home = new_home(tmp_path_factory.mktemp("home"))
     config = home / ".grok" / "config.toml"
     added = subprocess.run(
@@ -212,7 +238,7 @@ def grok(grok_binary, key, region, tmp_path_factory) -> Grok:
         text=True,
     )
     assert added.returncode == 0, added.stderr
-    return Grok(grok_binary, home, key, shared_uv_cache(), SANDBOXED)
+    return Grok(grok_binary, home, os.environ.get("OCI_GENAI_API_KEY", ""), shared_uv_cache(), SANDBOXED)
 
 
 @pytest.fixture(scope="session")
@@ -235,7 +261,11 @@ def grok_with_plugin(grok, plugin_source) -> Grok:
     if not shutil.which("uvx"):
         pytest.skip("uvx is not installed (https://docs.astral.sh/uv/): the plugin's MCP servers need it")
     prepared = subprocess.run(
-        [str(plugin_source / "scripts" / "prepare-mcp-servers.sh")], check=False, capture_output=True, text=True, env=grok.environment()
+        [sys.executable, str(plugin_source / "scripts" / "prepare_mcp_servers.py")],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=grok.environment(),
     )
     assert prepared.returncode == 0, prepared.stderr
     profile = prepared.stdout.split("[profiles.oci]", 1)[1]

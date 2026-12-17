@@ -1,7 +1,10 @@
-# The unit tests on each operating system the installer claims to run on. The organization's
-# pipeline (ci.yml) runs them on Linux only; this adds macOS and Windows. The tests that need
-# Grok Build and an OCI key (tests/integration) skip themselves here. The installer's promise
-# to run on Python 3.9 has a test of its own, which gets that Python from uv where it can.
+# What can be checked on every operating system without an OCI key. The organization's pipeline
+# (ci.yml) runs the unit tests on Linux only.
+#
+#   unit   the unit tests on Ubuntu, macOS and Windows.
+#   grok   the real Grok Build on the three systems, with no key and no sign-in: the installer
+#          with grok checking its work, and the plugin's manifest, skills and MCP servers.
+#          The tests in which a model works need a key and skip themselves here.
 name: Platforms
 
 on:
@@ -38,3 +41,40 @@ jobs:
         run: python -m pip install --disable-pip-version-check "pytest>=8.3"
       - name: Unit tests
         run: python -m pytest -q
+
+  grok:
+    name: Grok Build, no key (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      GROK_VERSION: "1.0.112"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv and pytest
+        run: |
+          pipx install uv
+          python -m pip install --disable-pip-version-check "pytest>=8.3"
+      - name: Install Grok Build
+        run: |
+          set -euo pipefail
+          curl -fsSL https://x.ai/cli/install.sh -o "$RUNNER_TEMP/install.sh"
+          bash "$RUNNER_TEMP/install.sh" "$GROK_VERSION"
+          binary="$HOME/.grok/bin/grok"
+          if [ -f "$binary.exe" ]; then binary="$(cygpath -m "$binary.exe")"; fi
+          "$binary" --version
+          if command -v sha256sum >/dev/null; then sha256sum "$binary"; else shasum -a 256 "$binary"; fi
+          echo "GROK_BIN=$binary" >> "$GITHUB_ENV"
+      - name: The tests that need Grok Build and no key
+        run: python -m pytest tests/integration -m integration -v -rs

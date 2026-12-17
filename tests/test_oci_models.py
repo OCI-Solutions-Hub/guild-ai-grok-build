@@ -15,6 +15,8 @@ import pytest
 
 from scripts import oci_models
 
+from .standins import POSIX, bare_environment, standin
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "oci_models.py"
 
@@ -292,17 +294,6 @@ def test_tables_scattered_through_the_file_are_gathered_where_the_first_one_was(
 # --- the command line ---------------------------------------------------------------------------
 
 
-POSIX = os.name == "posix"
-
-
-def bare_environment() -> dict:
-    """As little as a process needs: no grok on the PATH, and no home folder to fall back on."""
-    if POSIX:
-        return {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"}
-    windows = os.environ.get("SYSTEMROOT", r"C:\Windows")
-    return {"PATH": windows + r"\System32", "SYSTEMROOT": windows, "COMSPEC": windows + r"\System32\cmd.exe"}
-
-
 def run(*arguments: str, env: dict | None = None) -> subprocess.CompletedProcess:
     environment = bare_environment()
     environment.update(env or {})
@@ -459,22 +450,12 @@ text = config.read_text() if config.exists() else ""
 
 
 def fake_grok(folder: Path, behaviour: str) -> dict:
-    """A stand-in for the grok command, and the environment that makes the script find it. It is
-    Python behind a launcher of the system's own kind, so that it is found and run on Windows too."""
+    """A stand-in for the grok command, and the environment that makes the script find it."""
     binaries = folder / "bin"
-    binaries.mkdir()
-    script = binaries / "fake_grok.py"
-    script.write_text(FAKE_GROK + behaviour)
-    if POSIX:
-        grok = binaries / "grok"
-        grok.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
-        grok.chmod(0o755)
-    else:
-        (binaries / "grok.cmd").write_text(f'@"{sys.executable}" "{script}" %*\n')
+    standin(binaries, "grok", FAKE_GROK + behaviour)
     home = folder / "grok-home"
     home.mkdir()
-    environment = bare_environment()
-    return {"PATH": os.pathsep.join([str(binaries), environment["PATH"]]), "GROK_HOME": str(home)}
+    return {"PATH": os.pathsep.join([str(binaries), bare_environment()["PATH"]]), "GROK_HOME": str(home)}
 
 
 # Lists the model tables of the configuration, as `grok models` lists the models.

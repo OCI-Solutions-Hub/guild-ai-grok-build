@@ -246,16 +246,19 @@ def test_the_template_placeholders_are_gone():
 
 
 @pytest.mark.parametrize(
-    "script", [*sorted((REPO / "scripts").glob("*.sh")), REPO / "scripts" / "oci_models.py"], ids=lambda path: path.name
+    "script", [*sorted((REPO / "scripts").glob("*.sh")), *sorted((REPO / "scripts").glob("[!_]*.py"))], ids=lambda path: path.name
 )
 def test_a_script_can_be_run_as_a_command(script):
     assert os.access(script, os.X_OK), f"{script.name} is not executable"
     assert text_of(script).startswith("#!/usr/bin/env "), f"{script.name} has no interpreter line"
 
 
-def test_the_installer_has_no_dependency_outside_the_standard_library():
-    imports = set(re.findall(r"^(?:import|from) ([a-z_]+)", text_of(REPO / "scripts" / "oci_models.py"), re.MULTILINE))
+@pytest.mark.parametrize("script", ["oci_models.py", "prepare_mcp_servers.py"])
+def test_a_script_has_no_dependency_outside_the_standard_library(script):
+    """They run with whatever Python the machine has, before anything is installed."""
+    imports = set(re.findall(r"^(?:import|from) ([a-z_]+)", text_of(REPO / "scripts" / script), re.MULTILINE))
     assert imports <= {
+        "json",
         "__future__",
         "argparse",
         "dataclasses",
