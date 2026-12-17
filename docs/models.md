@@ -17,19 +17,19 @@ Everything below was measured on 17 December 2026 with Grok Build CLI 1.0.112 ag
 ## Models that work
 
 The test for "works" is a coding task, not a greeting: the model has to create a file, run it
-and report the output, through the real `grok` command in a sandbox.
+and report the output, through the real `grok` command in a sandbox. It also has to answer a
+question with the plugin's tools three times in a row, because a model can pass the first and
+fail the second: see [the models that work some of the time](#models-that-work-some-of-the-time).
 
 | Name in Grok Build | OCI model | Protocol |
 |---|---|---|
-| `oci-grok-4-7` | `xai.grok-4.7` | `chat_completions` |
-| `oci-grok-4-6` | `xai.grok-4.6` | `chat_completions` |
 | `oci-grok-4-3` | `xai.grok-4.3` | `chat_completions` |
 | `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | `chat_completions` |
 | `oci-grok-4-20-reasoning` | `xai.grok-4.20-0309-reasoning` | `chat_completions` |
 | `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | `chat_completions` |
 | `oci-gpt-oss-20b` | `openai.gpt-oss-20b` | `chat_completions` |
 
-These are the chat models Oracle's documentation lists for every tenancy and for API keys:
+They are chat models Oracle's documentation lists for every tenancy and for API keys:
 [xAI Grok](https://docs.oracle.com/en-us/iaas/Content/generative-ai/xai-models.htm) and
 [OpenAI gpt-oss](https://docs.oracle.com/en-us/iaas/Content/generative-ai/openai-models.htm).
 `xai.grok-4.20-multi-agent` is served on `responses` only, and so does not work here: see the
@@ -48,7 +48,21 @@ answers `404 Entity with key <model> not found`.
 | gpt-oss (`openai.gpt-oss-120b`) | `responses` | `reasoning_text is not supported` | Fails on the second turn, when the reasoning is sent back; use `chat_completions` |
 | Grok (`xai.*`) | `responses` | `Non-OpenAI models require 'OpenAI-Project' or 'opc-conversation-store-id' header` | Use `chat_completions` |
 
-None of these can be fixed in this repository: the first three need a change in OCI's endpoint
+## Models that work some of the time
+
+| Model | What happens | Measured |
+|---|---|---|
+| Grok 4.7 (`xai.grok-4.7`) | The coding task passes. A question that uses the plugin's tools ends, in some sessions, with `400 Invalid parameter: 'tool_call_id' of 'call-…-1' not found in 'tool_calls' of previous message` | 5 of 8 sessions failed |
+| Grok 4.6 (`xai.grok-4.6`) | The same | 4 of 8 sessions failed |
+
+Grok 4.3, Grok 4.20, Grok 4.20 Reasoning and the two gpt-oss models answered the same
+question 8 times out of 8. The identifier in the error ends in `-1`, the second tool call of
+one turn, which points at tool calls made in parallel; the cause was not established, and
+Grok Build has no setting to turn parallel tool calls off. The two models are not in the
+catalogue. To try one anyway, add it [by hand](#adding-a-model-of-your-own) on
+`chat_completions`.
+
+None of the failures in the table above this section can be fixed in this repository: the first three need a change in OCI's endpoint
 or in Grok Build, whose source is public but takes no outside contributions.
 
 One more thing to know when you write tables by hand: give every model its own `api_backend`.

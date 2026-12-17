@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/bc5512af-3cb0-47be-b4d4-66b7b50a7576
 | | What it does | Desktop app | Terminal (`grok`) |
 |---|---|:---:|:---:|
 | **OCI plugin** | Gives the agent Oracle's own tools: it runs OCI CLI commands with your profile and looks up OCI list prices | Yes | Yes |
-| **OCI models** | Adds OCI Generative AI models to the model picker: Grok 4.7, 4.6, 4.3 and 4.20, gpt-oss-120b and gpt-oss-20b, and your own models on dedicated AI clusters | No | Yes |
+| **OCI models** | Adds OCI Generative AI models to the model picker: Grok 4.3 and 4.20, gpt-oss-120b and gpt-oss-20b, and your own models on dedicated AI clusters | No | Yes |
 
 Open source under the UPL, built on Oracle's MCP servers from
 [oracle/mcp](https://github.com/oracle/mcp). No hooks, no telemetry.
@@ -67,7 +67,7 @@ From the same clone, with an
 python3 scripts/oci_models.py add --region us-chicago-1   # the region of your API key
 export OCI_GENAI_API_KEY=...                               # in your shell profile
 
-grok -m oci-grok-4-7
+grok -m oci-grok-4-3
 ```
 
 `grok models` lists them; `/model oci-gpt-oss-120b` switches inside a session. No xAI sign-in is
@@ -151,18 +151,18 @@ If you run Grok Build with `--sandbox`, the servers need a sandbox profile:
 
 | Name in Grok Build | OCI model |
 |---|---|
-| `oci-grok-4-7` | `xai.grok-4.7` |
-| `oci-grok-4-6` | `xai.grok-4.6` |
 | `oci-grok-4-3` | `xai.grok-4.3` |
 | `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` |
 | `oci-grok-4-20-reasoning` | `xai.grok-4.20-0309-reasoning` |
 | `oci-gpt-oss-120b` | `openai.gpt-oss-120b` |
 | `oci-gpt-oss-20b` | `openai.gpt-oss-20b` |
 
-These are the chat models Oracle documents for every tenancy:
+They are chat models Oracle documents for every tenancy:
 [xAI Grok](https://docs.oracle.com/en-us/iaas/Content/generative-ai/xai-models.htm) and
 [OpenAI gpt-oss](https://docs.oracle.com/en-us/iaas/Content/generative-ai/openai-models.htm).
-Each of them wrote a file and ran a command through the real `grok` command. The installer
+Each of them wrote a file, ran a command and used the plugin's tools through the real `grok`
+command, time after time. Grok 4.7 and 4.6 are left out because they failed in about half of
+the sessions that used the plugin's tools. The installer
 changes only its own tables in `~/.grok/config.toml`, keeps the previous file as
 `config.toml.bak`, and puts it back if `grok` cannot load the result. Gemini, Llama and Cohere
 models do not work with Grok Build on this endpoint today:

@@ -28,8 +28,8 @@ plugin, two folders above this file. It needs `python3` and nothing else.
 3. The key is read from the environment variable `OCI_GENAI_API_KEY`. Tell the user to
    export it in their shell profile. Never write the key into `config.toml`, a file in the
    project or the chat.
-4. `grok models` lists the new names. Switch with `/model oci-grok-4-7` or start with
-   `grok -m oci-grok-4-7`.
+4. `grok models` lists the new names. Switch with `/model oci-grok-4-3` or start with
+   `grok -m oci-grok-4-3`.
 
 Under `--sandbox workspace`, `read-only` or `strict`, Grok Build cannot write its own
 configuration. If the script reports a permission error, give the user the command to run in
@@ -67,6 +67,8 @@ version:
 - `401`: the key is wrong, belongs to another region, or was created before the IAM policy
   that covers API keys. A new key made after the policy works within a minute.
 - `404 Entity with key ... not found`: the model is not offered in that region or tenancy.
+- `tool_call_id ... not found in 'tool_calls' of previous message`: Grok 4.7 and 4.6 do this in
+  about half of the sessions that use tools. Switch to `oci-grok-4-3` or `oci-grok-4-20`.
 - An error that names `reasoning_text` or `OpenAI-Project`: the model is on `responses` and
   must be on `chat_completions`.
 - Gemini, Llama and Cohere models do not work with Grok Build through this endpoint today.
