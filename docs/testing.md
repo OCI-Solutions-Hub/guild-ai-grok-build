@@ -80,10 +80,12 @@ a failure before you rerun it.
 
 - The desktop app. Its manifest is checked against the published schema's rules in the unit
   tests; the plugin has not been run in the app.
-- Grok Build and the plugin on Windows, and Linux distributions other than Ubuntu 24.04. The
-  unit tests run on Ubuntu, macOS and Windows in the pipeline
-  ([platforms.yml](../.github/workflows/platforms.yml)); the integration suite has run on
-  macOS and on Ubuntu, there without Grok Build's sandbox, for the reason above.
+- A model session on Windows, and Linux distributions other than Ubuntu 24.04. The pipeline
+  ([platforms.yml](../.github/workflows/platforms.yml)) runs, on Ubuntu, macOS and Windows,
+  the unit tests and the integration tests that need Grok Build and no key: the installer
+  with `grok` checking its work, and the plugin's manifest, skills and MCP servers. The tests
+  in which a model works have run on macOS and on Ubuntu, there without Grok Build's sandbox,
+  for the reason above.
 - A command that changes an OCI resource: the tests only read.
 - Installing the plugin straight from GitHub (`grok plugin install owner/repo`); the tests
   install from a copy of the working tree.

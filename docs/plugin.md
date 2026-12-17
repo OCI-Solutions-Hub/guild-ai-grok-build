@@ -84,6 +84,22 @@ creates when the folder does not exist yet.
 
 Without `--sandbox` (the default) none of this applies.
 
+### On Windows
+
+Checked with Grok Build 1.0.112 on Windows Server (the pipeline's machine), without a model:
+
+| | On Windows |
+|---|---|
+| Install the plugin, load both skills | Works |
+| `oci-pricing` | Works |
+| `oci-api` | **Does not start** |
+| Prepare the servers | `python scripts\prepare_mcp_servers.py` (the `.sh` is for macOS and Linux) |
+
+`oci-api` ends at once with `OCI API MCP audit logging requires Linux or macOS`. That is a
+decision of Oracle's server (version 3.0.0, the newest), which has no setting to change it;
+`grok mcp doctor` shows it as "handshake failed". On Windows, use the plugin for prices and skills, or
+run Grok Build inside WSL, where the server sees Linux (WSL was not tried here).
+
 ### On Ubuntu
 
 On Ubuntu 23.10 and later, `grok --sandbox` with any profile ends at once with

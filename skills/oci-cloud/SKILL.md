@@ -43,7 +43,12 @@ without the leading `oci`.
 
 ## When a server does not start
 
-Run `scripts/prepare-mcp-servers.sh` from the plugin root once, then check with
+On Windows the `oci-api` server does not start at all: it ends with "OCI API MCP audit logging
+requires Linux or macOS". Say so; `oci-pricing` works on Windows, and Grok Build inside WSL is
+Linux to the server (not tested).
+
+Run `scripts/prepare-mcp-servers.sh` from the plugin root once (on Windows:
+`python scripts\prepare_mcp_servers.py`), then check with
 `grok mcp doctor`. It covers the two known causes:
 
 - Grok Build gives an MCP server 30 seconds to start, and the first start of `oci-api`
