@@ -1,0 +1,41 @@
+[project]
+name = "guild-ai-grok-build"
+version = "0.1.0"
+description = "OCI Generative AI and OCI tools for Grok Build (formerly Cursor): a tested model configuration and a plugin"
+# The tests run on 3.12. scripts/oci_models.py itself runs on 3.9 and later (macOS's own Python).
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 140
+# The oldest Python the scripts must run on.
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "PL", "SIM", "RUF"]
+ignore = ["E501", "PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+# A test names the fixtures it needs as parameters, and there is no limit to how many it may need.
+"tests/**" = ["PLR0913", "PLR0917"]
+
+[tool.ruff.lint.isort]
+# tomllib is not in the standard library of the target version above, only of the tests' Python.
+extra-standard-library = ["tomllib"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: drives the real grok CLI against OCI Generative AI (needs grok and OCI_GENAI_API_KEY; billed)",
+]

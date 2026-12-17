@@ -47,7 +47,7 @@ set -e; workspaces=""; for d in $(NODE_PACKAGES); do \
 done
 endef
 
-.PHONY: help install lint test ci
+.PHONY: help install lint test ci integration
 
 help: ## show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -116,3 +116,8 @@ endif
 	@true
 
 ci: install lint test ## install, lint and test: what the pipeline runs
+
+# Not part of `ci`: it drives the real grok command against OCI Generative AI, which needs a
+# credential and is billed. See docs/testing.md.
+integration: ## the real grok command against OCI (needs grok and OCI_GENAI_API_KEY)
+	uv run --with pytest pytest tests/integration -m integration -v

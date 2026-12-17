@@ -1,0 +1,9 @@
+{
+  "name": "oci",
+  "version": "0.1.0",
+  "description": "Oracle Cloud Infrastructure for Grok Build: run OCI CLI commands and look up list prices through Oracle's MCP servers, and add OCI Generative AI models to the model picker.",
+  "author": { "name": "OCI Solutions Hub" },
+  "homepage": "https://github.com/OCI-Solutions-Hub/guild-ai-grok-build",
+  "license": "UPL-1.0",
+  "keywords": ["oracle", "oci", "oracle cloud", "oracle cloud infrastructure", "oci generative ai"]
+}

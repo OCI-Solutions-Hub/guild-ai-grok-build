@@ -1,94 +1,136 @@
-# <Solution name>
+# OCI for Grok Build
 
-> Created from `solution-template`. Replace every `<…>` and delete this line.
+Run [Grok Build](https://x.ai/cli) (the coding agent formerly called Cursor) on models hosted
+by Oracle Cloud Infrastructure, and give it OCI's tools. Two parts, usable separately:
 
-<One paragraph: what this solution does, for whom, and which OCI services it uses.>
+1. **Models.** A tested configuration that adds OCI Generative AI models (GPT-5.5, GPT-5.2,
+   GPT-5.3 Codex, GPT-4.1, gpt-oss-120b, Grok 4.20) to the `grok` model picker. Model
+   requests go to the OCI endpoint of your region, and no xAI sign-in is needed.
+2. **Plugin.** A plugin with Oracle's MCP servers for the OCI CLI and the OCI price list, and
+   two skills that tell the agent how to use them.
 
-- **Guild:** `<guild>`
-- **Repository:** `guild-<guild>-<solution>`
+| | Terminal (`grok`) | Desktop app |
+|---|---|---|
+| OCI models | Tested end to end | Not possible: the app has no setting for an OCI endpoint |
+| Plugin (OCI tools and skills) | Tested end to end | Manifest included and valid; not yet run in the app |
+
+[docs/desktop.md](docs/desktop.md) explains the desktop column.
+
+- **Guild:** `ai`
+- **Repository:** `guild-ai-grok-build`
 - **Owners:** see [.github/CODEOWNERS](.github/CODEOWNERS)
-- **Status:** `<experimental | active | maintained | archived>`
+- **Status:** `experimental`. Tested on 17 December 2026 with Grok Build CLI 1.0.112 on macOS
+  (arm64) against `us-chicago-1`. Linux and Windows are not tested yet.
 
-## Getting started
+## Requirements
 
-A newcomer should be able to deploy or run this in under fifteen minutes.
+| For | You need |
+|---|---|
+| The models | The `grok` command, `python3` (3.9 or later), and an OCI Generative AI API key |
+| The plugin | The `grok` command and [`uv`](https://docs.astral.sh/uv/) (for `uvx`) |
+| The plugin's OCI CLI server | An OCI CLI profile in `~/.oci/config` |
+
+An OCI Generative AI API key is not an OCI IAM API key: [docs/models.md](docs/models.md#the-api-key)
+says how to get one and which IAM policy it needs.
+
+## Run Grok Build on OCI models
 
 ```bash
-git clone https://github.com/OCI-Solutions-Hub/guild-<guild>-<solution>.git
-cd guild-<guild>-<solution>
-make help
+git clone https://github.com/OCI-Solutions-Hub/guild-ai-grok-build.git
+cd guild-ai-grok-build
+
+python3 scripts/oci_models.py add --region us-chicago-1   # the region of your API key
+export OCI_GENAI_API_KEY=...                               # in your shell profile, not in a file here
+
+grok models                # lists the oci-* models
+grok -m oci-gpt-5-5        # or /model oci-gpt-5-5 inside a session
 ```
 
-### Prerequisites
+The script changes only the tables it owns in `~/.grok/config.toml`, keeps the previous file
+as `config.toml.bak`, and puts it back if `grok` cannot load the result. Run it again to
+change the region or pick up a newer catalogue; `remove` takes the models out, and `show`
+prints the tables for those who would rather paste them.
 
-<Tools and versions, the OCI permissions needed, and anything that must exist beforehand.>
+| Name in Grok Build | OCI model | Protocol |
+|---|---|---|
+| `oci-gpt-5-5` | `openai.gpt-5.5` | Responses |
+| `oci-gpt-5-2` | `openai.gpt-5.2` | Responses |
+| `oci-gpt-5-3-codex` | `openai.gpt-5.3-codex` | Responses |
+| `oci-gpt-4-1` | `openai.gpt-4.1` | Chat Completions |
+| `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | Chat Completions |
+| `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | Chat Completions |
 
-### Deploy or run
+Each of them wrote a file and ran a command through the real CLI. Gemini, Llama and Cohere
+models do not work with Grok Build on this endpoint today; [docs/models.md](docs/models.md)
+has the errors and the reasons, and how to add a model of your own.
 
-<The exact commands.>
+## Install the plugin
 
-## How it works
+From the clone:
 
-<Architecture in a few paragraphs or a diagram. Link to deeper documents under `docs/`.>
+```bash
+grok plugin install . --trust
+scripts/prepare-mcp-servers.sh     # once: downloads the servers, prepares their folders
+grok mcp doctor                    # both servers: healthy
+```
+
+Then ask in a session, for example: *"What does OCI SKU B93113 cost in USD?"* or *"List the
+compute instances in compartment X."*
+
+| Part | What it does | Credentials |
+|---|---|---|
+| MCP server `oci-pricing` | Looks up OCI list prices by part number or name | none |
+| MCP server `oci-api` | Runs OCI CLI commands and reads their help | your OCI CLI profile |
+| Skill `oci-cloud` | How to use both servers: read first, ask before any change | |
+| Skill `oci-genai-models` | Adds, moves and repairs the OCI models above | |
+
+`oci-api` acts with your own OCI permissions. The skill tells the agent to show you the
+command and wait for a yes before anything that creates, changes or deletes; Grok Build's
+own permission prompts apply as well. If you run Grok Build with `--sandbox`, the servers
+need a sandbox profile: [docs/plugin.md](docs/plugin.md#with-a-sandbox).
+
+### What the plugin connects to
+
+Stated in full, because a plugin runs on your machine:
+
+| What | Connects to | With |
+|---|---|---|
+| `uvx`, first start of each server | PyPI, to download the two pinned Oracle packages | nothing |
+| `oci-pricing` | Oracle's public price list, `apexapps.oracle.com` | nothing |
+| `oci-api` | The OCI API endpoints your commands address, through the OCI CLI | your OCI CLI profile |
+
+The plugin has no hooks, runs nothing at install time and sends no telemetry. `oci-api` runs
+`oci` commands and nothing else, and keeps an audit log of them in `~/.oci-api-mcp-server/`.
+
+## What this does not cover
+
+- **OCI models in the desktop app** (the former Cursor editor). Its own-key list is OpenAI,
+  Anthropic, Google, Azure OpenAI and AWS Bedrock, and it sends keys and requests through
+  the vendor's servers: see [docs/desktop.md](docs/desktop.md).
+- **A listing in a plugin marketplace.** The plugin installs from this repository. It has not
+  been submitted to the terminal's or the desktop app's catalogue.
+- **What else the CLI sends.** The models were tested with no xAI sign-in and with telemetry
+  off, but the CLI's network traffic was not inspected.
 
 ## Development
 
 ```bash
-make ci      # install, lint and test: what the pipeline runs on every pull request
-make lint
-make test
+make ci             # install, lint and the unit tests: what the pipeline runs
+make integration    # the real grok command against OCI; needs grok and OCI_GENAI_API_KEY
 ```
 
-The pipeline ([.github/workflows/ci.yml](.github/workflows/ci.yml)) looks at what the
-repository contains and runs the checks for each language it finds:
-
-| If the repository has | The pipeline runs | Tests are required |
-|---|---|---|
-| `pyproject.toml` or `requirements*.txt` | `ruff check`, `ruff format --check`, `pytest` | yes: `tests/` or `test_*.py` |
-| `package.json` | `npm ci`, `npm run lint` if present, `npm test` | yes: a `test` script |
-| `go.mod` | `gofmt`, `go vet`, `go test -race` | yes: `*_test.go` |
-| `Cargo.toml` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` | yes: `#[test]` |
-| `pom.xml` or `build.gradle(.kts)` (Java, Kotlin) | `mvn verify` or `gradle check` (the wrapper when committed), JDK 21 | yes: `src/test` |
-| `*.tf` | `terraform fmt -check`, `terraform validate`, `terraform test` if present | recommended: `*.tftest.hcl` |
-| `*.sh` | `shellcheck` | no |
-
-A repository may hold several languages, and several projects of one language. A project
-is found by its manifest, at the root or in any folder, and each one is installed, linted
-and tested from its own folder, with its own tests:
-
-```text
-pyproject.toml          a Python service at the root
-web/package.json        its front end
-agent/go.mod            a Go agent
-tools/cli/Cargo.toml    a Rust command-line tool
-mobile/build.gradle.kts a Kotlin application
-```
-
-- A package that declares npm workspaces, a Cargo workspace and a multi-module Maven or
-  Gradle build are each checked once, from their topmost folder.
-- A nested Python project is a folder with its own `pyproject.toml`.
-- Kotlin is built by Gradle or Maven like Java. Its linters (ktlint, detekt) run when the
-  build applies them, as part of `check` or `verify`.
-
-It also checks that the standard files are present (this README, `LICENSE.txt`,
-`SECURITY.md`, `CONTRIBUTING.md`, `.github/CODEOWNERS`). A pull request merges only when
-the `Required` check is green and a code owner has approved.
+[docs/testing.md](docs/testing.md) says what each layer proves and what it costs. The
+pipeline ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `ruff`, `shellcheck` and
+the unit tests; a pull request merges only when the `Required` check is green and a code
+owner has approved.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Security
-
-See [SECURITY.md](SECURITY.md). Never commit credentials, private keys, real tenancy or
-compartment OCIDs, or customer data.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
 
 ## License
 
-Copyright (c) 2026 Oracle and/or its affiliates.
-
-Released under the Universal Permissive License v1.0 as shown at
-<https://oss.oracle.com/licenses/upl/>. See [LICENSE.txt](LICENSE.txt).
+[Universal Permissive License 1.0](LICENSE.txt).
 
 ## Disclaimer
 

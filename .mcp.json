@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "oci-api": {
+      "command": "uvx",
+      "args": ["oracle.oci-api-mcp-server@3.0.0"]
+    },
+    "oci-pricing": {
+      "command": "uvx",
+      "args": ["oracle.oci-pricing-mcp-server@0.3.1"]
+    }
+  }
+}
