@@ -19,14 +19,21 @@ Everything below was measured on 17 December 2026 with Grok Build CLI 1.0.112 ag
 The test for "works" is a coding task, not a greeting: the model has to create a file, run it
 and report the output, through the real `grok` command in a sandbox.
 
-| Name in Grok Build | OCI model | Protocol | Notes |
-|---|---|---|---|
-| `oci-gpt-5-5` | `openai.gpt-5.5` | `responses` | |
-| `oci-gpt-5-2` | `openai.gpt-5.2` | `responses` | Also works on `chat_completions` |
-| `oci-gpt-5-3-codex` | `openai.gpt-5.3-codex` | `responses` | Codex models are served on `responses` only |
-| `oci-gpt-4-1` | `openai.gpt-4.1` | `chat_completions` | |
-| `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | `chat_completions` | |
-| `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | `chat_completions` | |
+| Name in Grok Build | OCI model | Protocol |
+|---|---|---|
+| `oci-grok-4-7` | `xai.grok-4.7` | `chat_completions` |
+| `oci-grok-4-6` | `xai.grok-4.6` | `chat_completions` |
+| `oci-grok-4-3` | `xai.grok-4.3` | `chat_completions` |
+| `oci-grok-4-20` | `xai.grok-4.20-0309-non-reasoning` | `chat_completions` |
+| `oci-grok-4-20-reasoning` | `xai.grok-4.20-0309-reasoning` | `chat_completions` |
+| `oci-gpt-oss-120b` | `openai.gpt-oss-120b` | `chat_completions` |
+| `oci-gpt-oss-20b` | `openai.gpt-oss-20b` | `chat_completions` |
+
+These are the chat models Oracle's documentation lists for every tenancy and for API keys:
+[xAI Grok](https://docs.oracle.com/en-us/iaas/Content/generative-ai/xai-models.htm) and
+[OpenAI gpt-oss](https://docs.oracle.com/en-us/iaas/Content/generative-ai/openai-models.htm).
+`xai.grok-4.20-multi-agent` is served on `responses` only, and so does not work here: see the
+next table.
 
 Which models your key can call depends on your tenancy and region. A model you do not have
 answers `404 Entity with key <model> not found`.
@@ -38,10 +45,8 @@ answers `404 Entity with key <model> not found`.
 | Google Gemini (`google.gemini-2.5-pro`, `-flash`) | `chat_completions` | `Invalid JSON payload received. Unknown name "$schema"` | The endpoint passes Grok Build's tool definitions to Gemini as they are, and Gemini rejects JSON Schema keywords in them |
 | Meta Llama (`meta.llama-3.3-70b-instruct`, `llama-4-maverick`) | `chat_completions` | `Tool calling for this Llama model requires the first message to be a user message` | Grok Build sends a system message first and always sends its tools; the model answers a plain API call, but not Grok Build |
 | Cohere (`cohere.command-a-03-2025`) | `chat_completions` | `Unsupported OpenAI operation` | Cohere models are not served on this endpoint |
-| `openai.gpt-4.1` | `responses` | `'reasoning.summary' is not supported` | Grok Build asks for a reasoning summary on `responses`; use `chat_completions` |
-| `openai.gpt-oss-120b` | `responses` | `reasoning_text is not supported` | Fails on the second turn, when the reasoning is sent back; use `chat_completions` |
+| gpt-oss (`openai.gpt-oss-120b`) | `responses` | `reasoning_text is not supported` | Fails on the second turn, when the reasoning is sent back; use `chat_completions` |
 | Grok (`xai.*`) | `responses` | `Non-OpenAI models require 'OpenAI-Project' or 'opc-conversation-store-id' header` | Use `chat_completions` |
-| Codex (`openai.gpt-5.3-codex`) | `chat_completions` | `This model is not supported in the v1/chat/completions endpoint. Use the v1/responses endpoint instead.` | Use `responses` |
 
 None of these can be fixed in this repository: the first three need a change in OCI's endpoint
 or in Grok Build, whose source is public but takes no outside contributions.
@@ -129,10 +134,10 @@ differs by region.
 
    ```toml
    [model.oci-my-model]
-   model = "openai.gpt-5.4"        # the OCI model name
+   model = "<vendor.model-name>"   # the OCI model name
    model_provider = "oci"
-   name = "GPT-5.4 (OCI)"
-   api_backend = "responses"       # or "chat_completions": see the tables above
+   name = "My model (OCI)"
+   api_backend = "chat_completions"   # or "responses": see the tables above
    context_window = 128000
    ```
 
@@ -148,7 +153,7 @@ tests automatically), or give it its own `base_url` and `env_key` instead of the
 ## What was not measured
 
 - **Context windows.** `context_window` tells Grok Build when to compact a long session.
-  Except for `oci-gpt-4-1` the catalogue uses 128,000, a safe lower bound and not the models'
+  The catalogue uses 128,000 for every model, a safe lower bound and not the models'
   limits. A higher value means later compaction; raise it to the documented window if you
   need the room.
 - **Models in other regions.** The endpoint answers in the ten regions tried (with a made-up

@@ -78,9 +78,9 @@ def without_ours(config: dict) -> dict:
     ("dotted", "expected"),
     [
         ("cli", ("cli",)),
-        ("model.oci-gpt-4-1", ("model", "oci-gpt-4-1")),
-        ('model."oci-gpt-4-1"', ("model", "oci-gpt-4-1")),
-        ("model.'oci-gpt-4-1'", ("model", "oci-gpt-4-1")),
+        ("model.oci-gpt-oss-120b", ("model", "oci-gpt-oss-120b")),
+        ('model."oci-gpt-oss-120b"', ("model", "oci-gpt-oss-120b")),
+        ("model.'oci-gpt-oss-120b'", ("model", "oci-gpt-oss-120b")),
         (' model . "a.b" . notice ', ("model", "a.b", "notice")),
         ('model."with \\" quote"', ("model", 'with \\" quote')),
     ],
@@ -373,10 +373,10 @@ def test_a_file_that_is_not_valid_toml_is_left_alone(tmp_path):
 
 
 def test_a_table_of_ours_defined_by_hand_under_another_provider_is_a_refusal_not_a_broken_file(tmp_path):
-    """`[model.oci-gpt-4-1]` that does not use our provider is not ours to remove, and adding ours
+    """`[model.oci-gpt-oss-120b]` that does not use our provider is not ours to remove, and adding ours
     next to it would define the table twice."""
     config = tmp_path / "config.toml"
-    by_hand = '[model.oci-gpt-4-1]\nmodel = "something-else"\nbase_url = "https://example.com/v1"\n'
+    by_hand = '[model.oci-gpt-oss-120b]\nmodel = "something-else"\nbase_url = "https://example.com/v1"\n'
     config.write_text(by_hand)
     done = run("add", "--config", str(config))
     assert done.returncode == 1
@@ -531,7 +531,7 @@ def test_removing_a_dedicated_model_that_is_not_there_says_which_are(tmp_path):
     config = tmp_path / "config.toml"
     run("add", "--config", str(config), "--dedicated", f"oci-qwen={ENDPOINT}")
     before = config.read_text()
-    for name in ("oci-nope", "oci-gpt-5-5"):  # the second is there, but it is not a dedicated model
+    for name in ("oci-nope", "oci-grok-4-7"):  # the second is there, but it is not a dedicated model
         done = run("remove", "--config", str(config), "--dedicated", name)
         assert done.returncode == 1
         assert name in done.stderr and "oci-qwen" in done.stderr
@@ -545,10 +545,10 @@ def test_removing_a_dedicated_model_that_is_not_there_says_which_are(tmp_path):
         (f"={ENDPOINT}", "NAME=ENDPOINT_OCID"),
         (f"my model={ENDPOINT}", "NAME=ENDPOINT_OCID"),
         (f'a"]\nx=1\n[b={ENDPOINT}', "NAME=ENDPOINT_OCID"),
-        ("oci-qwen=openai.gpt-5.5", "not the identifier of a Generative AI endpoint"),
+        ("oci-qwen=xai.grok-4.7", "not the identifier of a Generative AI endpoint"),
         ("oci-qwen=ocid1.generativeaimodel.oc1.us-chicago-1.amaaaaaaexample", "not the identifier of a Generative AI endpoint"),
         (f'oci-qwen={ENDPOINT}"\nenv_key = "X', "not the identifier of a Generative AI endpoint"),
-        (f"oci-gpt-5-5={ENDPOINT}", "is a model of the catalogue"),
+        (f"oci-grok-4-7={ENDPOINT}", "is a model of the catalogue"),
         (f"acme-large={ENDPOINT}", "is not one of ours"),
         (f"oci-qwen={ELSEWHERE}", "--region eu-frankfurt-1"),
     ],

@@ -74,7 +74,7 @@ test that is about the sandbox, and says so in the first lines of its output.
 
 Settings: `OCI_GENAI_REGION` (default `us-chicago-1`), `GROK_BIN` (default: `grok` on the
 PATH), `GROK_BUILD_TEST_MODEL` (the model that drives the plugin tests, default
-`oci-gpt-5-2`).
+`oci-grok-4-20`).
 
 A run makes about twenty short model sessions. The prompts are fixed and the checks look at
 tool calls and files rather than wording, but a model can still take an unexpected path: read

@@ -14,7 +14,8 @@ from scripts import oci_models
 
 from .conftest import SANDBOXED, SCRIPTS, Grok, new_home, shared_uv_cache
 
-TASK = "Create a file named hello.py that prints the sum of 2 and 3. Run it with python3. Then tell me exactly what it printed."
+# "In the current folder": without a sandbox a model once put the file in /tmp, where nothing looks for it.
+TASK = "Create a file named hello.py in the current folder that prints the sum of 2 and 3. Run it with python3. Then tell me exactly what it printed."
 
 
 @pytest.mark.parametrize("model", oci_models.catalog_models())
@@ -69,10 +70,8 @@ KNOWN_FAILURES = [
     ("google.gemini-2.5-pro", "chat_completions", "Invalid JSON payload"),
     ("meta.llama-3.3-70b-instruct", "chat_completions", "first message to be a user message"),
     ("cohere.command-a-03-2025", "chat_completions", "Unsupported OpenAI operation"),
-    ("openai.gpt-4.1", "responses", "reasoning.summary"),
     ("openai.gpt-oss-120b", "responses", "reasoning_text is not supported"),
     ("xai.grok-4.20-0309-non-reasoning", "responses", "OpenAI-Project"),
-    ("openai.gpt-5.3-codex", "chat_completions", "not supported in the v1/chat/completions endpoint"),
 ]
 
 

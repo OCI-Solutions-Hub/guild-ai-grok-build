@@ -76,7 +76,7 @@ class Table:
 
 
 def key_path(dotted: str) -> tuple[str, ...]:
-    """The parts of a dotted TOML key: `model."oci-gpt-4-1"` is ("model", "oci-gpt-4-1")."""
+    """The parts of a dotted TOML key: `model."oci-gpt-oss-120b"` is ("model", "oci-gpt-oss-120b")."""
     parts = []
     position = 0
     more = True  # a key has at least one part, and a dot is followed by another
