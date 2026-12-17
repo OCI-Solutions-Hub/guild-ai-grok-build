@@ -12,7 +12,7 @@ by Oracle Cloud Infrastructure, and give it OCI's tools. Two parts, usable separ
 | | Terminal (`grok`) | Desktop app |
 |---|---|---|
 | OCI models | Tested end to end | Not possible: the app has no setting for an OCI endpoint |
-| Plugin (OCI tools and skills) | Tested end to end | Manifest included and valid; not yet run in the app |
+| Plugin (OCI tools and skills) | Tested end to end | Run by hand in the app on Ubuntu 24.04: both servers, both skills, a price lookup |
 
 [docs/desktop.md](docs/desktop.md) explains the desktop column.
 
