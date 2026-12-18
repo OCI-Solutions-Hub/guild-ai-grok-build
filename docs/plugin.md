@@ -126,10 +126,23 @@ Checked with Grok Build 1.0.112 on Windows Server (the pipeline's machine), with
 |---|---|
 | Install the plugin, load both skills | Works |
 | `oci-pricing` | Works |
-| `oci-sdk` | Not run yet |
+| `oci-sdk` | **Starts only when the drive has a `\tmp` folder** |
 | Prepare the servers | `python scripts\prepare_mcp_servers.py` (the `.sh` is for macOS and Linux) |
 
-The server that `oci-sdk` replaced, `oci-api`, did not start on Windows at all.
+`oci-sdk` opens its log as it starts, under the name `/tmp/audit.log`, which is fixed in
+Oracle's server (version 2.4.0, the newest). On Windows that is `\tmp\audit.log` on the drive
+of the folder Grok Build was started in. Without the folder the server ends with
+`FileNotFoundError: [Errno 2] No such file or directory: 'C:\\tmp\\audit.log'`, and
+`grok mcp doctor` shows it as "handshake failed". Make the folder once on each drive you work
+on:
+
+```bat
+mkdir C:\tmp
+```
+
+With it, `grok mcp doctor` finds the server healthy with its five tools. No call to OCI was
+made from Windows. The server that `oci-sdk` replaced, `oci-api`, did not start on Windows at
+all.
 
 ### On Ubuntu
 

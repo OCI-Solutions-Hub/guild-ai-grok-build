@@ -180,7 +180,7 @@ depend on their chat template and tool calling:
 
 | | macOS | Ubuntu 24.04 | Windows |
 |---|---|---|---|
-| Plugin in the terminal: it installs and its skills load | Yes | Yes | Yes |
+| Plugin in the terminal: it installs, its skills load and both servers start | Yes | Yes | Yes, once the drive has a `\tmp` folder for `oci-sdk` |
 | A model using `oci-pricing` | Yes | Yes | The server works; no model session was run |
 | A model using `oci-sdk` | Not run yet | Not run yet | Not run yet |
 | OCI models in the terminal | Yes | Yes | The installer works; no model session was run |
@@ -188,9 +188,9 @@ depend on their chat template and tool calling:
 
 Run with Grok Build CLI 1.0.112 and desktop app 3.35.4 against `us-chicago-1`, December 2026.
 `oci-sdk` is new in version 0.2.0, where it took the place of a server that ran OCI CLI
-commands. On Ubuntu, `grok mcp doctor` finds it healthy with its five tools, and called
-without a model it described operations and listed OCI's regions with a real profile; a
-session in which a model uses it has not been run. The screenshots and recordings on this
+commands. On the three systems `grok mcp doctor` finds it healthy with its five tools, and
+on Ubuntu, called without a model, it described operations and listed OCI's regions with a
+real profile; a session in which a model uses it has not been run. The screenshots and recordings on this
 page are of version 0.1.0.
 Notes for [Ubuntu](docs/plugin.md#on-ubuntu) and [Windows](docs/plugin.md#on-windows).
 

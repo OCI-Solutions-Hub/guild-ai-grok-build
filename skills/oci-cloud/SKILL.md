@@ -70,6 +70,11 @@ Rules:
 
 ## When a server does not start
 
+On Windows `oci-sdk` ends with "No such file or directory" and a path that ends in
+`\tmp\audit.log` until that drive has a `\tmp` folder: the user makes it once, with
+`mkdir C:\tmp` for drive C. On macOS and Linux, "Permission denied: '/tmp/audit.log'" means
+the file belongs to another user of the machine.
+
 Run `scripts/prepare-mcp-servers.sh` from the plugin root once (on Windows:
 `python scripts\prepare_mcp_servers.py`), then check with
 `grok mcp doctor`. It covers the two known causes:
