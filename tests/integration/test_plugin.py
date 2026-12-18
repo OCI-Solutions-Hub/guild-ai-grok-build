@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -47,17 +48,49 @@ def started_by_hand(grok: Grok, command: list[str]) -> str:
     return f"exit {done.returncode}\n{(done.stdout + done.stderr)[-3000:]}"
 
 
-def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_source):
-    report = grok_with_plugin("mcp", "doctor", "--json").json()
+# Oracle's OCI Cloud server 2.4.0 opens this file as it is loaded, under a name fixed in its code.
+# On Windows the name means \tmp\audit.log on the drive the server is started on.
+LOG_OF_THE_SDK_SERVER = "audit.log"
+
+
+def unhealthy(grok: Grok, declared: dict, expected: dict) -> list[str]:
+    """The servers that `grok mcp doctor` does not find healthy with their tools, each with what
+    it prints when it is started by hand."""
+    report = grok("mcp", "doctor", "--json").json()
     servers = {server["name"]: server for server in report["servers"]}
-    declared = json.loads((plugin_source / ".mcp.json").read_text())["mcpServers"]
     wrong = []
-    for name, tools in (("oci-sdk", 5), ("oci-pricing", 3)):
+    for name, tools in expected.items():
         labels = [check["label"] for check in servers[name]["checks"]]
         if not (servers[name]["healthy"] and f"{tools} tools discovered" in labels):
-            by_hand = started_by_hand(grok_with_plugin, [declared[name]["command"], *declared[name]["args"]])
+            by_hand = started_by_hand(grok, [declared[name]["command"], *declared[name]["args"]])
             wrong.append(f"{name}: {json.dumps(servers[name]['checks'])}\nstarted by hand: {by_hand}")
-    assert not wrong, "\n\n".join(wrong)
+    return wrong
+
+
+def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_source):
+    """On Windows the SDK server does not start until the drive has a \\tmp folder, and the
+    pricing server does. That is what docs/plugin.md says; when the server starts there without
+    the folder, this fails and the section can go."""
+    declared = json.loads((plugin_source / ".mcp.json").read_text())["mcpServers"]
+    tmp_of_the_drive = Path(Path.cwd().anchor) / "tmp"
+    if os.name != "nt" or tmp_of_the_drive.exists():
+        wrong = unhealthy(grok_with_plugin, declared, {"oci-sdk": 5, "oci-pricing": 3})
+        assert not wrong, "\n\n".join(wrong)
+        return
+
+    assert not unhealthy(grok_with_plugin, declared, {"oci-pricing": 3})
+    without_the_folder = unhealthy(grok_with_plugin, declared, {"oci-sdk": 5})
+    assert without_the_folder and LOG_OF_THE_SDK_SERVER in without_the_folder[0], (
+        f"oci-sdk on Windows no longer ends on {LOG_OF_THE_SDK_SERVER}: update docs/plugin.md\n{without_the_folder}"
+    )
+    if not os.environ.get("CI"):
+        return  # a folder at the root of a person's drive is theirs to make
+    tmp_of_the_drive.mkdir()
+    try:
+        wrong = unhealthy(grok_with_plugin, declared, {"oci-sdk": 5})
+    finally:
+        shutil.rmtree(tmp_of_the_drive)
+    assert not wrong, "with the folder the server should start: update docs/plugin.md\n" + "\n\n".join(wrong)
 
 
 def test_an_oci_model_looks_up_a_price_through_the_pricing_server(grok_with_plugin, driver, tmp_path):
