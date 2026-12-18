@@ -54,9 +54,18 @@ Rules:
   from `~/.oci/config`, and the region is the profile's, or `OCI_REGION`. To use another
   profile or region the user sets those variables and starts a new session. "Unable to load
   the selected OCI profile" means the profile is missing or its key file cannot be read.
+- Never make up an OCID, and never read `~/.oci/config` or run a script to get one. An OCID
+  comes from the user or from an answer of the server.
+- The tenancy OCID is needed often (`list_region_subscriptions`, `list_compartments` from the
+  root, `get_tenancy`) and no tool returns it by name. Get it with one call:
+  `oci.resource_search.ResourceSearchClient`, `search_resources`, `params`
+  `{"search_details": {"type": "Structured", "query": "query compartment resources"}}`,
+  `fields` `["display_name", "compartment_id"]`, `result_mode` `"full"`. A `compartment_id`
+  that begins with `ocid1.tenancy.` is the tenancy OCID. If none does, ask the user for it.
 - Most operations need a compartment. Ask for its OCID, or find it with
   `oci.identity.IdentityClient`, `list_compartments`, with the tenancy OCID as
-  `compartment_id` and `compartment_id_in_subtree` set to true.
+  `compartment_id`; add `compartment_id_in_subtree` true for the compartments below the
+  first level as well.
 - Read before you write. `list_`, `get_` and `summarize_` operations may be called as needed.
 - Before any operation that creates, changes, moves, stops or deletes something, show the
   user the client, the operation and the parameters, the compartment and the region, say
