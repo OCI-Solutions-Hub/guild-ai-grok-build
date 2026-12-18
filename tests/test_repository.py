@@ -67,7 +67,7 @@ def servers() -> dict:
 
 
 def test_the_plugin_ships_the_two_oci_servers(servers):
-    assert sorted(servers) == ["oci-api", "oci-pricing"]
+    assert sorted(servers) == ["oci-pricing", "oci-sdk"]
 
 
 def test_every_server_is_an_oracle_package_pinned_to_one_version(servers):
@@ -170,7 +170,15 @@ def test_every_file_a_skill_points_to_exists(skill):
 def test_the_cloud_skill_names_the_tools_the_servers_have(servers):
     """The tool names were read from the pinned servers; a bump of a version has to re-check them."""
     body = text_of(REPO / "skills" / "oci-cloud" / "SKILL.md")
-    for tool in ("pricing_get_sku", "pricing_search_name", "get_oci_command_help", "run_oci_command"):
+    for tool in (
+        "pricing_get_sku",
+        "pricing_search_name",
+        "describe_oci_operation",
+        "invoke_oci_api",
+        "list_client_operations",
+        "find_oci_api",
+        "list_oci_clients",
+    ):
         assert f"`{tool}`" in body
     for name in servers:
         assert f"`{name}`" in body

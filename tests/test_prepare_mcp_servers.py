@@ -1,11 +1,10 @@
-"""scripts/prepare_mcp_servers.py with stand-ins for uv and uvx: what it downloads, the folder it
-makes and the sandbox profile it prints. The real downloads are in tests/integration."""
+"""scripts/prepare_mcp_servers.py with stand-ins for uv and uvx: what it downloads and the
+sandbox profile it prints. The real downloads are in tests/integration."""
 
 from __future__ import annotations
 
 import json
 import os
-import stat
 import subprocess
 import sys
 import tomllib
@@ -70,39 +69,21 @@ def test_it_downloads_every_server_of_the_plugin_at_its_pinned_version_and_runs_
     assert all("@" in call[1] for call in calls(machine))
 
 
-def test_it_makes_the_audit_folder_private(machine):
+def test_it_leaves_the_home_folder_as_it_found_it(machine):
+    """The servers of the plugin keep nothing in the home folder, so the script makes nothing there."""
     done = prepare(machine)
     assert done.returncode == 0, done.stderr
-    audit = home_of(machine) / ".oci-api-mcp-server"
-    assert audit.is_dir()
-    if POSIX:
-        assert stat.S_IMODE(audit.stat().st_mode) == 0o700
+    assert list(home_of(machine).iterdir()) == []
 
 
-def test_a_folder_that_others_could_read_is_made_private(machine):
-    audit = home_of(machine) / ".oci-api-mcp-server"
-    audit.mkdir(mode=0o755)
-    assert prepare(machine).returncode == 0
-    if POSIX:
-        assert stat.S_IMODE(audit.stat().st_mode) == 0o700
-
-
-def test_the_audit_folder_can_be_named(machine, tmp_path):
-    machine["OCI_API_MCP_AUDIT_LOG_DIR"] = str(tmp_path / "elsewhere" / "audit")
-    done = prepare(machine)
-    assert done.returncode == 0, done.stderr
-    assert (tmp_path / "elsewhere" / "audit").is_dir()
-    assert not (home_of(machine) / ".oci-api-mcp-server").exists()
-
-
-def test_the_profile_it_prints_is_toml_that_names_the_three_folders(machine):
+def test_the_profile_it_prints_is_toml_that_names_the_two_folders(machine):
     """Pasted into ~/.grok/sandbox.toml as printed, so it has to parse: a Windows path has
     backslashes, and one folder here has a space."""
     done = prepare(machine)
     profile = tomllib.loads("[profiles.oci]" + done.stdout.split("[profiles.oci]", 1)[1])["profiles"]["oci"]
     assert profile == {
         "extends": "workspace",
-        "read_write": [machine["STANDIN_CACHE"], machine["STANDIN_TOOL"], str(home_of(machine) / ".oci-api-mcp-server")],
+        "read_write": [machine["STANDIN_CACHE"], machine["STANDIN_TOOL"]],
     }
 
 
@@ -111,7 +92,7 @@ def test_without_uv_it_says_what_to_install_and_does_nothing(machine):
     done = prepare(machine)
     assert done.returncode == 2
     assert "install uv" in done.stderr
-    assert not (home_of(machine) / ".oci-api-mcp-server").exists()
+    assert "[profiles.oci]" not in done.stdout
 
 
 def test_a_download_that_fails_stops_it_before_it_claims_to_be_done(machine):

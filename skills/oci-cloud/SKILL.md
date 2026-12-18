@@ -1,6 +1,6 @@
 ---
 name: oci-cloud
-description: Work with Oracle Cloud Infrastructure (OCI) through the oci-api and oci-pricing MCP servers of this plugin. Use when the user asks to list, inspect, create or change OCI resources (compute, networking, object storage, databases, IAM, Generative AI), to run an OCI CLI command, or for an OCI list price.
+description: Work with Oracle Cloud Infrastructure (OCI) through the oci-sdk and oci-pricing MCP servers of this plugin. Use when the user asks to list, inspect, create or change OCI resources (compute, networking, object storage, databases, IAM, Generative AI), to call an OCI API operation, or for an OCI list price.
 ---
 
 # Working on OCI
@@ -10,7 +10,7 @@ Two MCP servers come with this plugin. Both are published by Oracle (github.com/
 | Server | Tools | Credentials |
 |---|---|---|
 | `oci-pricing` | `pricing_get_sku`, `pricing_search_name`, `ping` | none: Oracle's public price list |
-| `oci-api` | `get_oci_command_help`, `run_oci_command` | the user's OCI CLI profile |
+| `oci-sdk` | `describe_oci_operation`, `invoke_oci_api`, `list_client_operations`, `find_oci_api`, `list_oci_clients` | the user's OCI CLI profile |
 
 ## Prices
 
@@ -18,43 +18,66 @@ Use `pricing_get_sku` when the user gives a part number (for example `B93113`), 
 `pricing_search_name`. Always pass the currency the user asked for. These are list prices:
 say so, and that they are not a quote and leave out negotiated discounts and taxes.
 
-## OCI CLI commands
+## OCI API operations
 
-`run_oci_command` runs an OCI CLI command with the user's own permissions. Pass the command
-without the leading `oci`.
+`oci-sdk` calls the OCI API through the OCI Python SDK, with the user's own permissions. An
+operation is a client class, a method of it and the method's keyword arguments:
+`oci.core.ComputeClient`, `list_instances`, `{"compartment_id": "ocid1.compartment..."}`.
+There is no OCI CLI behind it: do not write `oci ...` commands for it.
 
-- The server owns authentication. Do not add `--profile`, `--auth`, `--config-file`,
-  `--region` or `--endpoint`: it rejects them. The profile is `OCI_CONFIG_PROFILE` (default
-  `DEFAULT`) and the region is the profile's, or `OCI_CLI_REGION`. To use another profile or
-  region the user sets those variables and starts a new session.
-- When unsure of a command or its options, call `get_oci_command_help` first instead of
-  guessing.
-- Most commands need a compartment. Ask for its OCID, or find it with
-  `iam compartment list --compartment-id-in-subtree true --all`.
-- Read before you write. `list` and `get` commands may be run as needed.
-- Before any command that creates, changes, moves, stops or deletes something, show the user
-  the exact command, the compartment and the region, say what it will do and what it costs
-  when that is known, and wait for a clear yes. One yes covers one command.
-- Never print or store secrets a command returns (auth tokens, API key secrets, passwords,
-  private keys). Say that the value was returned and where the user can read it.
+Describe, then use:
+
+1. Find the operation. When the service is clear, `list_client_operations` with its client
+   class and a short `query` (`"instance"`, `"bucket"`). When it is not, `find_oci_api` with
+   two or three words (`"list buckets"`), not a sentence; its first call in a session takes
+   some seconds. `list_oci_clients` lists every client class.
+2. `describe_oci_operation` before the first call of an operation: it returns the required
+   and optional parameters, whether the result is paginated, and the fields of the request
+   model (`create_vcn_details` takes the fields of `CreateVcnDetails`). Do not guess
+   parameter names.
+3. `invoke_oci_api` with `client_fqn`, `operation` and `params` in snake_case, as the SDK
+   takes them. A request model is a JSON object of its fields.
+
+Reading the result of `invoke_oci_api`:
+
+- A list comes back as a summary by default: a count and a sample of a few items. For the
+  items themselves pass `result_mode: "full"`, with `fields` (for example
+  `["id", "display_name", "lifecycle_state"]`) and `max_results` to keep the answer small.
+- `result_meta.has_more_results` and `result_meta.truncated` say whether there is more than
+  what was returned. Never present a sample or a capped list as the whole list.
+- A failure comes back in an `error` field of an answer that otherwise looks successful.
+  Read it, and report it as it is.
+
+Rules:
+
+- The server owns authentication. The profile is `OCI_CONFIG_PROFILE` (default `DEFAULT`)
+  from `~/.oci/config`, and the region is the profile's, or `OCI_REGION`. To use another
+  profile or region the user sets those variables and starts a new session. "Unable to load
+  the selected OCI profile" means the profile is missing or its key file cannot be read.
+- Most operations need a compartment. Ask for its OCID, or find it with
+  `oci.identity.IdentityClient`, `list_compartments`, with the tenancy OCID as
+  `compartment_id` and `compartment_id_in_subtree` set to true.
+- Read before you write. `list_`, `get_` and `summarize_` operations may be called as needed.
+- Before any operation that creates, changes, moves, stops or deletes something, show the
+  user the client, the operation and the parameters, the compartment and the region, say
+  what it will do and what it costs when that is known, and wait for a clear yes. One yes
+  covers one call. The server itself refuses nothing the profile is allowed to do.
+- Never print or store secrets an operation returns (auth tokens, API key secrets,
+  passwords, private keys). Say that the value was returned and where the user can read it.
 - An expired session token gives an authentication error. The user renews it with
   `oci session authenticate --profile-name <profile> --region <region>`; you cannot do it for
   them, it opens a browser.
 
 ## When a server does not start
 
-On Windows the `oci-api` server does not start at all: it ends with "OCI API MCP audit logging
-requires Linux or macOS". Say so; `oci-pricing` works on Windows, and Grok Build inside WSL is
-Linux to the server (not tested).
-
 Run `scripts/prepare-mcp-servers.sh` from the plugin root once (on Windows:
 `python scripts\prepare_mcp_servers.py`), then check with
 `grok mcp doctor`. It covers the two known causes:
 
-- Grok Build gives an MCP server 30 seconds to start, and the first start of `oci-api`
-  downloads about 65 MB. The script downloads both servers ahead of time.
-- Under `--sandbox`, the servers cannot write to uv's cache or to the `oci-api` audit log
-  folder, and the session shows no MCP tools. The script prints the sandbox profile that
-  allows it.
+- Grok Build gives an MCP server 30 seconds to start, and the first start of `oci-sdk`
+  downloads the OCI Python SDK, about 40 MB. The script downloads both servers ahead of
+  time.
+- Under `--sandbox`, the servers cannot write to uv's cache, and the session shows no MCP
+  tools. The script prints the sandbox profile that allows it.
 
 Both servers need `uvx` (https://docs.astral.sh/uv/).

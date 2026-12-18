@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 
 import pytest
@@ -31,7 +32,7 @@ def test_grok_loads_the_skills_and_the_servers_of_the_installed_plugin(grok_with
     skills = {skill["name"] for skill in loaded["skills"] if from_plugin.items() <= skill["source"].items()}
     servers = {server["name"] for server in loaded["mcpServers"] if from_plugin.items() <= server["source"].items()}
     assert skills == {"oci-cloud", "oci-genai-models"}
-    assert servers == {"oci-api", "oci-pricing"}
+    assert servers == {"oci-sdk", "oci-pricing"}
 
 
 def started_by_hand(grok: Grok, command: list[str]) -> str:
@@ -46,26 +47,14 @@ def started_by_hand(grok: Grok, command: list[str]) -> str:
     return f"exit {done.returncode}\n{(done.stdout + done.stderr)[-3000:]}"
 
 
-# Oracle's OCI API server 3.0.0 ends with this on Windows, before it answers anything.
-REFUSES_WINDOWS = "OCI API MCP audit logging requires Linux or macOS"
-
-
 def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_source):
-    """On Windows the OCI API server does not start, by its own decision, and the pricing server
-    does. That is what docs/plugin.md says; when the server starts there too, this fails and
-    the section can go."""
     report = grok_with_plugin("mcp", "doctor", "--json").json()
     servers = {server["name"]: server for server in report["servers"]}
     declared = json.loads((plugin_source / ".mcp.json").read_text())["mcpServers"]
     wrong = []
-    for name, tools in (("oci-api", 2), ("oci-pricing", 3)):
+    for name, tools in (("oci-sdk", 5), ("oci-pricing", 3)):
         labels = [check["label"] for check in servers[name]["checks"]]
-        works = servers[name]["healthy"] and f"{tools} tools discovered" in labels
-        if name == "oci-api" and os.name == "nt":
-            by_hand = started_by_hand(grok_with_plugin, [declared[name]["command"], *declared[name]["args"]])
-            if works or REFUSES_WINDOWS not in by_hand:
-                wrong.append(f"oci-api on Windows no longer ends with {REFUSES_WINDOWS!r}: update docs/plugin.md\n{by_hand}")
-        elif not works:
+        if not (servers[name]["healthy"] and f"{tools} tools discovered" in labels):
             by_hand = started_by_hand(grok_with_plugin, [declared[name]["command"], *declared[name]["args"]])
             wrong.append(f"{name}: {json.dumps(servers[name]['checks'])}\nstarted by hand: {by_hand}")
     assert not wrong, "\n\n".join(wrong)
@@ -108,19 +97,21 @@ def test_every_catalogue_model_uses_the_plugins_tools_three_times_over(model, gr
     assert not failed, f"{model} failed {len(failed)} of 3 times:\n" + "\n\n".join(failed)
 
 
-def test_an_oci_model_reads_command_help_through_the_api_server(grok_with_plugin, driver, tmp_path):
-    """The help tool needs no OCI credentials, so this shows the server works on any machine."""
+def test_an_oci_model_reads_an_operations_description_through_the_sdk_server(grok_with_plugin, driver, tmp_path):
+    """Describing an operation needs no OCI credentials, so this shows the server works on any machine."""
     run = ask_once_the_servers_have_connected(
         grok_with_plugin,
-        "Call the oci-api MCP server's get_oci_command_help tool with the command 'iam region list'. Then reply with the word DONE.",
+        "Call the oci-sdk MCP server's describe_oci_operation tool with client_fqn 'oci.core.VirtualNetworkClient' "
+        "and operation 'create_vcn'. Then reply with the word DONE.",
         driver,
         tmp_path,
         sandbox="oci",
         stream=True,
     )
-    answers = run.mcp_results("oci-api", "get_oci_command_help")
+    answers = run.mcp_results("oci-sdk", "describe_oci_operation")
     assert answers, run.describe()
-    assert "oci iam region list" in answers[-1]
+    # The shape of the request, which is what the model has to learn before it calls the operation.
+    assert "create_vcn_details" in answers[-1] and "cidr_blocks" in answers[-1], answers[-1][:800]
 
 
 def test_without_the_sandbox_profile_the_servers_are_cut_off_which_is_why_the_documents_give_one(grok_with_plugin, driver, tmp_path):
@@ -151,50 +142,62 @@ def test_an_oci_model_follows_the_models_skill_and_runs_its_script(grok_with_plu
     assert "eu-frankfurt-1" not in (grok_with_plugin.home / ".grok" / "config.toml").read_text()
 
 
-def test_the_api_server_uses_the_profile_named_in_the_environment(grok_with_plugin, driver, tmp_path):
+LIST_REGIONS = (
+    "Use the oci-sdk MCP server's invoke_oci_api tool with client_fqn 'oci.identity.IdentityClient', operation "
+    "'list_regions' and result_mode 'full'. "
+)
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl is not on the PATH: no key to put in the made-up profile")
+def test_the_sdk_server_uses_the_profile_named_in_the_environment(grok_with_plugin, driver, tmp_path):
     """The plugin passes no variable to the server, so this is what makes OCI_CONFIG_PROFILE work.
-    No OCI credentials: a made-up configuration, and a profile that is not in it."""
+    No OCI credentials: a made-up configuration with a key made for this test, and a profile that
+    is not in it. The server loads a profile only when its key file can be read."""
     oci_folder = grok_with_plugin.home / ".oci"
     oci_folder.mkdir()
+    key = oci_folder / "made_up_key.pem"
+    subprocess.run(["openssl", "genrsa", "-out", str(key), "2048"], check=True, capture_output=True)
+    key.chmod(0o600)
     (oci_folder / "config").write_text(
-        "[DEFAULT]\nuser=ocid1.user.oc1..example\nfingerprint=00:00\ntenancy=ocid1.tenancy.oc1..example\n"
-        "region=us-ashburn-1\nkey_file=/nonexistent.pem\n"
+        "[DEFAULT]\nuser=ocid1.user.oc1..example\nfingerprint=00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff\n"
+        f"tenancy=ocid1.tenancy.oc1..example\nregion=us-ashburn-1\nkey_file={key.as_posix()}\n"
     )
     (oci_folder / "config").chmod(0o600)
-    prompt = "Use the oci-api MCP server's run_oci_command tool to run 'iam region list'. Reply with the error text if it fails."
+    prompt = LIST_REGIONS + "Reply with the error text if it fails."
     try:
         default = ask_once_the_servers_have_connected(grok_with_plugin, prompt, driver, tmp_path / "default", sandbox="oci", stream=True)
         grok_with_plugin.extra_env["OCI_CONFIG_PROFILE"] = "NOT_IN_THE_FILE"
         missing = ask_once_the_servers_have_connected(grok_with_plugin, prompt, driver, tmp_path / "missing", sandbox="oci", stream=True)
     finally:
         grok_with_plugin.extra_env.pop("OCI_CONFIG_PROFILE", None)
-        (oci_folder / "config").unlink()
-        oci_folder.rmdir()
+        shutil.rmtree(oci_folder)
 
-    with_default = default.mcp_results("oci-api", "run_oci_command")
-    with_missing = missing.mcp_results("oci-api", "run_oci_command")
+    with_default = default.mcp_results("oci-sdk", "invoke_oci_api")
+    with_missing = missing.mcp_results("oci-sdk", "invoke_oci_api")
     assert with_default and with_missing, default.describe() + missing.describe()
-    # DEFAULT is found and the command gets as far as the key file; the other profile is not found.
+    # DEFAULT is loaded and the call gets as far as OCI, which does not know the key; the other
+    # profile is not found.
     assert "selected OCI profile" in with_missing[-1]
     assert "selected OCI profile" not in with_default[-1]
+    assert "NotAuthenticated" in with_default[-1], with_default[-1][:800]
 
 
 @pytest.mark.skipif(
     not os.environ.get("GROK_BUILD_TEST_OCI_PROFILE"), reason="GROK_BUILD_TEST_OCI_PROFILE is not set: no OCI profile to call OCI with"
 )
-def test_an_oci_model_runs_a_read_only_oci_command_with_the_users_profile(grok_with_plugin, driver, tmp_path):
+def test_an_oci_model_calls_a_read_only_oci_operation_with_the_users_profile(grok_with_plugin, driver, tmp_path):
     oci_folder = grok_with_plugin.home / ".oci"
     if not oci_folder.exists():
         oci_folder.symlink_to(os.path.expanduser("~/.oci"))
     grok_with_plugin.extra_env["OCI_CONFIG_PROFILE"] = os.environ["GROK_BUILD_TEST_OCI_PROFILE"]
     run = ask_once_the_servers_have_connected(
         grok_with_plugin,
-        "Use the oci-api MCP server's run_oci_command tool to run 'iam region list'. Reply with the number of regions it returned.",
+        LIST_REGIONS + "Reply with the number of regions it returned.",
         driver,
         tmp_path,
         sandbox="oci",
         stream=True,
     )
-    answers = run.mcp_results("oci-api", "run_oci_command")
+    answers = run.mcp_results("oci-sdk", "invoke_oci_api")
     assert answers, run.describe()
     assert re.search(r"[a-z]{2}-[a-z]+-\d", answers[-1]), answers[-1][:500]

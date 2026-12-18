@@ -1,6 +1,6 @@
 [project]
 name = "guild-ai-grok-build"
-version = "0.1.0"
+version = "0.2.0"
 description = "OCI Generative AI and OCI tools for Grok Build (formerly Cursor): a tested model configuration and a plugin"
 # The tests run on 3.12. scripts/oci_models.py itself runs on 3.9 and later (macOS's own Python).
 requires-python = ">=3.12"

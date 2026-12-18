@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "oci-api": {
+    "oci-sdk": {
       "command": "uvx",
-      "args": ["oracle.oci-api-mcp-server@3.0.0"]
+      "args": ["oracle.oci-cloud-mcp-server@2.4.0"]
     },
     "oci-pricing": {
       "command": "uvx",

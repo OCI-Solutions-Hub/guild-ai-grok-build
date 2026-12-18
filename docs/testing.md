@@ -61,11 +61,11 @@ tool call approved, inside Grok Build's sandbox, in a temporary folder.
 | Both servers start and offer their tools | `grok mcp doctor` after `scripts/prepare-mcp-servers.sh` |
 | An OCI model looks up a price | A real call to `oci-pricing`, and the price in the answer is the one the tool returned |
 | Every catalogue model uses the plugin's tools, three times over | The reason Grok 4.7 and 4.6 are not in the catalogue: they passed the coding task and failed about half of these |
-| An OCI model reads command help | A real call to `oci-api`, without OCI credentials |
+| An OCI model reads an operation's description | A real call to `oci-sdk`, without OCI credentials: the parameters of `create_vcn` and the fields of its request |
 | Without the sandbox profile the servers are cut off | The reason [plugin.md](plugin.md#with-a-sandbox) exists |
 | An OCI model follows the models skill | The agent finds the skill, runs `scripts/oci_models.py show` from the installed plugin and changes no file |
-| The API server uses the profile named in the environment | `OCI_CONFIG_PROFILE` reaches the server though the plugin passes nothing: a made-up OCI configuration and a profile that is not in it, no credentials |
-| An OCI model runs a read-only OCI command | Only with `GROK_BUILD_TEST_OCI_PROFILE=<profile>`: `iam region list` with that profile |
+| The SDK server uses the profile named in the environment | `OCI_CONFIG_PROFILE` reaches the server though the plugin passes nothing: a made-up OCI configuration with a key made for the test, which OCI refuses, and a profile that is not in it. No credentials; needs `openssl` |
+| An OCI model calls a read-only OCI operation | Only with `GROK_BUILD_TEST_OCI_PROFILE=<profile>`: `list_regions` with that profile |
 | A model on a dedicated AI cluster writes a file and runs it | Only with `GROK_BUILD_TEST_DEDICATED_ENDPOINT=<endpoint OCID>`: the installer adds it with `--dedicated`, `grok` lists it, and the coding task is answered by that endpoint and no other. The key must be of the endpoint's tenancy and region |
 
 Where Grok Build's sandbox cannot start (a stock Ubuntu 24.04: see

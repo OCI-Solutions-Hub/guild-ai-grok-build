@@ -7,7 +7,8 @@ this repository reaches each.
 | | Terminal (`grok`) | Desktop app |
 |---|---|---|
 | OCI Generative AI models | Yes. Tested end to end | **No.** The app has no setting for an OCI endpoint |
-| MCP servers `oci-api`, `oci-pricing` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
+| MCP server `oci-pricing` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
+| MCP server `oci-sdk` | It starts and offers its five tools; no model session with them was run yet | Not run in the app yet |
 | Skills `oci-cloud`, `oci-genai-models` | Yes. Tested end to end | Yes. Run by hand in the app on Ubuntu 24.04 |
 
 ## Install the plugin in the desktop app
@@ -24,7 +25,7 @@ Enterprise plan an administrator has to turn on *Allow local plugin imports* fir
 (Dashboard, Settings, Marketplace and plugins). The account used here needed nothing turned
 on.
 
-`oci-api` uses the OCI CLI profile named by `OCI_CONFIG_PROFILE`, or `DEFAULT`. An app started
+`oci-sdk` uses the OCI CLI profile named by `OCI_CONFIG_PROFILE`, or `DEFAULT`. An app started
 from the Dock does not see variables exported in a shell profile, so without more it uses
 `DEFAULT`; start the app from a terminal to give it another profile.
 
@@ -56,6 +57,11 @@ The desktop app 3.35.4 on Ubuntu 24.04 (x86_64), signed in, with the plugin inst
 described above and no setting of the app changed. By hand, once: the automated tests drive
 the `grok` command, not the app.
 
+This was version 0.1.0 of the plugin, whose second server was `oci-api`, Oracle's server that
+runs OCI CLI commands. Version 0.2.0 has `oci-sdk` in its place
+([plugin.md](plugin.md#describe-then-use)), and the app was not run again with it: what is
+said below about `oci-api`, and the screenshot of the plugin's page, are of version 0.1.0.
+
 - **Customize, Manage** lists the plugin as *Oracle Cloud Infrastructure*, by OCI Solutions
   Hub, *Local*, version 0.1.0, with its logo, two MCP servers and two skills: `oci-api`
   (2 tools), `oci-pricing` (3 tools), `oci-cloud` and `oci-genai-models`.
@@ -79,8 +85,8 @@ name, *Oci*, with no description; after a restart of the app it shows the displa
 author, the logo and the descriptions, as above. And **Try in Chat** writes the first prompt
 itself.
 
-Not run: the app on macOS and on Windows (where `oci-api` does not start in the terminal
-either: see [plugin.md](plugin.md#on-windows)), and `oci-api` with an OCI profile.
+Not run: the app on macOS and on Windows, and the app with `oci-sdk`, with or without an
+OCI profile.
 
 ## Why the models do not reach the desktop app
 
@@ -107,8 +113,8 @@ do.
 
 ## What is left on the desktop side
 
-1. A command that reaches a tenancy: the app with an OCI CLI profile, and `oci-api` listing
-   something in it.
+1. The app with version 0.2.0: `oci-sdk` describing an operation, and, with an OCI CLI
+   profile, listing something in a tenancy.
 2. The app on macOS and on Windows.
 3. A listing in the app's marketplace. The plugin was submitted at
    <https://cursor.com/marketplace/publish>, where it is reviewed by hand. It is not listed

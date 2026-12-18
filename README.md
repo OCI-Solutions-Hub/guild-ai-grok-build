@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/bc5512af-3cb0-47be-b4d4-66b7b50a7576
 
 | | What it does | Desktop app | Terminal (`grok`) |
 |---|---|:---:|:---:|
-| **OCI plugin** | Gives the agent Oracle's own tools: it runs OCI CLI commands with your profile and looks up OCI list prices | Yes | Yes |
+| **OCI plugin** | Gives the agent Oracle's own tools: it describes and calls OCI API operations with your profile and looks up OCI list prices | Yes | Yes |
 | **OCI models** | Adds OCI Generative AI models to the model picker: Grok 4.3 and 4.20, gpt-oss-120b and gpt-oss-20b, and your own models on dedicated AI clusters | No | Yes |
 
 Open source under the UPL, built on Oracle's MCP servers from
@@ -93,9 +93,10 @@ In the app or in a `grok` session, in plain words:
 |---|---|---|
 | *"What does OCI part number B93113 cost in USD?"* | `oci-pricing` reads Oracle's public price list | nothing |
 | *"What does a 2 OCPU, 16 GB E4 Flex machine cost per month?"* | `oci-pricing` finds the parts, the agent does the sum | nothing |
-| *"Which regions is my tenancy subscribed to?"* | `oci-api` runs a read-only OCI CLI command | your OCI CLI profile |
-| *"List the compute instances in compartment X."* | `oci-api` runs a read-only OCI CLI command | your OCI CLI profile |
-| *"Create a bucket named logs in compartment X."* | The plugin's skill has the agent show you the command and wait for your yes | your OCI CLI profile |
+| *"Which regions is my tenancy subscribed to?"* | `oci-sdk` calls a read-only OCI API operation | your OCI CLI profile |
+| *"List the compute instances in compartment X."* | `oci-sdk` calls a read-only OCI API operation | your OCI CLI profile |
+| *"What do I need to give to create a VCN?"* | `oci-sdk` describes the operation: its parameters and the fields of its request | nothing |
+| *"Create a bucket named logs in compartment X."* | The plugin's skill has the agent show you the call and wait for your yes | your OCI CLI profile |
 
 <img src="docs/images/desktop-chat.png" width="760" alt="A price lookup in the Grok Build desktop app">
 
@@ -110,14 +111,14 @@ flowchart LR
         GB["Grok Build<br/>desktop app or grok"]
         subgraph plugin["OCI plugin"]
             SK["Skills<br/>oci-cloud, oci-genai-models"]
-            API["oci-api<br/>MCP server"]
+            API["oci-sdk<br/>MCP server"]
             PR["oci-pricing<br/>MCP server"]
         end
         GB --> SK
         GB --> API
         GB --> PR
     end
-    API -- "OCI CLI, your profile" --> TEN["Your OCI tenancy"]
+    API -- "OCI Python SDK, your profile" --> TEN["Your OCI tenancy"]
     PR -- "no credentials" --> LIST["Oracle's public price list"]
     GB -. "grok only: your OCI Generative AI key" .-> GENAI["OCI Generative AI<br/>in your region"]
 ```
@@ -125,8 +126,8 @@ flowchart LR
 | Part | What it does | Credentials |
 |---|---|---|
 | MCP server `oci-pricing` | Looks up OCI list prices by part number or name | none |
-| MCP server `oci-api` | Runs OCI CLI commands and reads their help | your OCI CLI profile |
-| Skill `oci-cloud` | Tells the agent how to use both servers: read first, ask before any change | |
+| MCP server `oci-sdk` | Describes OCI API operations, their parameters and request fields, and calls them | your OCI CLI profile |
+| Skill `oci-cloud` | Tells the agent how to use both servers: describe an operation before calling it, read first, ask before any change | |
 | Skill `oci-genai-models` | Adds, moves and repairs the OCI models | |
 
 Both servers are Oracle's, each pinned to one version, and run on your machine.
@@ -138,10 +139,11 @@ Both servers are Oracle's, each pinned to one version, and run on your machine.
 |---|---|---|
 | `uvx`, first start of each server | PyPI, to download the two pinned Oracle packages | nothing |
 | `oci-pricing` | Oracle's public price list, `apexapps.oracle.com` | nothing |
-| `oci-api` | The OCI API endpoints your commands address, through the OCI CLI | your OCI CLI profile |
+| `oci-sdk` | The OCI API endpoints your calls address, through the OCI Python SDK | your OCI CLI profile |
 
-The plugin has no hooks, runs nothing at install time and sends no telemetry. `oci-api` runs
-`oci` commands and nothing else, and keeps an audit log of them in `~/.oci-api-mcp-server/`.
+The plugin has no hooks, runs nothing at install time and sends no telemetry. `oci-sdk` calls
+OCI API operations through the OCI Python SDK and runs no shell command; it writes the names
+of the operations it called to `/tmp/audit.log`.
 If you run Grok Build with `--sandbox`, the servers need a sandbox profile:
 [docs/plugin.md](docs/plugin.md#with-a-sandbox).
 
@@ -178,11 +180,18 @@ depend on their chat template and tool calling:
 
 | | macOS | Ubuntu 24.04 | Windows |
 |---|---|---|---|
-| Plugin in the terminal | Yes | Yes | `oci-pricing` works; Oracle's `oci-api` server does not start on Windows |
+| Plugin in the terminal: it installs and its skills load | Yes | Yes | Yes |
+| A model using `oci-pricing` | Yes | Yes | The server works; no model session was run |
+| A model using `oci-sdk` | Not run yet | Not run yet | Not run yet |
 | OCI models in the terminal | Yes | Yes | The installer works; no model session was run |
-| Plugin in the desktop app | Not run yet | Yes | Not run yet |
+| Plugin in the desktop app | Not run yet | Yes, version 0.1.0 | Not run yet |
 
 Run with Grok Build CLI 1.0.112 and desktop app 3.35.4 against `us-chicago-1`, December 2026.
+`oci-sdk` is new in version 0.2.0, where it took the place of a server that ran OCI CLI
+commands. On Ubuntu, `grok mcp doctor` finds it healthy with its five tools, and called
+without a model it described operations and listed OCI's regions with a real profile; a
+session in which a model uses it has not been run. The screenshots and recordings on this
+page are of version 0.1.0.
 Notes for [Ubuntu](docs/plugin.md#on-ubuntu) and [Windows](docs/plugin.md#on-windows).
 
 ## FAQ
@@ -226,7 +235,7 @@ tenancy.
 <summary><b>Can the agent change or delete things in my tenancy?</b></summary>
 
 Only what your OCI CLI profile may do, and the plugin's skill tells the agent to show you the
-command and wait for a yes before anything that creates, changes or deletes. Grok Build's own
+call and wait for a yes before anything that creates, changes or deletes. Grok Build's own
 permission prompts apply as well. Use a profile whose IAM policies fit the work.
 
 </details>
