@@ -39,6 +39,12 @@ server 30 seconds to start and has no setting a plugin can use to change that; t
 start of `oci-api` downloads about 65 MB, and on a slow connection the session then shows the
 server as timed out. The script downloads both servers ahead of time.
 
+Even then a server takes a second or two to start, and Grok Build does not hold the first
+question until it has: it tells the model to leave the server's tools alone for now. In a
+one-shot run (`grok -p "..."`) the answer can then be that the `oci-pricing` server "is still
+connecting", with no tool call. Ask again. In a session it only matters for a question sent
+in its first seconds.
+
 ## Credentials
 
 `oci-pricing` needs none.

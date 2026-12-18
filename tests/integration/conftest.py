@@ -24,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -112,6 +113,13 @@ class Run:
             and "OkayOutput" in result.get("output", {})
         ]
 
+    def began_before_the_servers_connected(self) -> bool:
+        """Grok Build does not hold the first turn until every MCP server has connected. A model
+        asked in that moment is told not to use the server's tools yet and to say that it "is
+        still connecting": an answer with those words and no MCP call (docs/plugin.md)."""
+        called = any(result.get("type") == "MCP" for result in self.tool_results())
+        return not called and "connecting" in self.text().lower()
+
     def describe(self) -> str:
         return f"exit {self.returncode}\nanswer: {self.text()[:1500]}\ntool calls: {json.dumps(self.tool_inputs())[:1500]}\nstderr: {self.stderr[-1500:]}"
 
@@ -150,7 +158,10 @@ class Grok:
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired as expired:
-            pytest.fail(f"grok {' '.join(arguments)[:200]} did not finish within {timeout} seconds.\n{(expired.stderr or b'')[-1500:]!r}")
+            pytest.fail(
+                f"grok {' '.join(arguments)[:200]} did not finish within {timeout} seconds.\n"
+                f"stdout ends: {(expired.stdout or b'')[-1500:]!r}\nstderr ends: {(expired.stderr or b'')[-1500:]!r}"
+            )
         return Run(done.returncode, done.stdout, done.stderr)
 
     def ask(self, prompt: str, model: str, cwd: Path, *, sandbox: str = "workspace", stream: bool = False, turns: int = 10) -> Run:
@@ -210,6 +221,18 @@ def key() -> str:
 @pytest.fixture(scope="session")
 def region() -> str:
     return os.environ.get("OCI_GENAI_REGION", "us-chicago-1")
+
+
+def ask_once_the_servers_have_connected(grok: Grok, prompt: str, model: str, cwd: Path, *, tries: int = 3, **options) -> Run:
+    """`grok.ask` for a prompt that needs the plugin's MCP servers. A turn that began before the
+    servers had connected says nothing about the model or the plugin, so the prompt is asked
+    again, and the run's warnings count how often that happened."""
+    for _ in range(tries):
+        run = grok.ask(prompt, model, cwd, **options)
+        if not run.began_before_the_servers_connected():
+            break
+        warnings.warn(f"Grok Build began a turn of {model} before the MCP servers had connected; asked again", stacklevel=2)
+    return run
 
 
 def new_home(folder: Path) -> Path:

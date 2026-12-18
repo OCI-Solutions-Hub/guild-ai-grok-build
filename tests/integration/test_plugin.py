@@ -12,7 +12,7 @@ import pytest
 
 from scripts import oci_models
 
-from .conftest import WHY_NOT, Grok
+from .conftest import WHY_NOT, Grok, ask_once_the_servers_have_connected
 
 
 def test_grok_accepts_the_manifest(grok, plugin_source):
@@ -72,7 +72,8 @@ def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_sourc
 
 
 def test_an_oci_model_looks_up_a_price_through_the_pricing_server(grok_with_plugin, driver, tmp_path):
-    run = grok_with_plugin.ask(
+    run = ask_once_the_servers_have_connected(
+        grok_with_plugin,
         "Use the oci-pricing tools to look up the OCI SKU B93113 in USD. Reply with the product name and the unit price.",
         driver,
         tmp_path,
@@ -96,7 +97,7 @@ def test_every_catalogue_model_uses_the_plugins_tools_three_times_over(model, gr
     question = "What is the list price of OCI part number B93113? Use the pricing tools. Answer in one line of plain text."
     failed = []
     for attempt in range(3):
-        run = grok_with_plugin.ask(question, model, tmp_path / str(attempt), sandbox="oci", stream=True)
+        run = ask_once_the_servers_have_connected(grok_with_plugin, question, model, tmp_path / str(attempt), sandbox="oci", stream=True)
         priced = [
             result
             for result in run.tool_results()
@@ -109,7 +110,8 @@ def test_every_catalogue_model_uses_the_plugins_tools_three_times_over(model, gr
 
 def test_an_oci_model_reads_command_help_through_the_api_server(grok_with_plugin, driver, tmp_path):
     """The help tool needs no OCI credentials, so this shows the server works on any machine."""
-    run = grok_with_plugin.ask(
+    run = ask_once_the_servers_have_connected(
+        grok_with_plugin,
         "Call the oci-api MCP server's get_oci_command_help tool with the command 'iam region list'. Then reply with the word DONE.",
         driver,
         tmp_path,
@@ -161,9 +163,9 @@ def test_the_api_server_uses_the_profile_named_in_the_environment(grok_with_plug
     (oci_folder / "config").chmod(0o600)
     prompt = "Use the oci-api MCP server's run_oci_command tool to run 'iam region list'. Reply with the error text if it fails."
     try:
-        default = grok_with_plugin.ask(prompt, driver, tmp_path / "default", sandbox="oci", stream=True)
+        default = ask_once_the_servers_have_connected(grok_with_plugin, prompt, driver, tmp_path / "default", sandbox="oci", stream=True)
         grok_with_plugin.extra_env["OCI_CONFIG_PROFILE"] = "NOT_IN_THE_FILE"
-        missing = grok_with_plugin.ask(prompt, driver, tmp_path / "missing", sandbox="oci", stream=True)
+        missing = ask_once_the_servers_have_connected(grok_with_plugin, prompt, driver, tmp_path / "missing", sandbox="oci", stream=True)
     finally:
         grok_with_plugin.extra_env.pop("OCI_CONFIG_PROFILE", None)
         (oci_folder / "config").unlink()
@@ -185,7 +187,8 @@ def test_an_oci_model_runs_a_read_only_oci_command_with_the_users_profile(grok_w
     if not oci_folder.exists():
         oci_folder.symlink_to(os.path.expanduser("~/.oci"))
     grok_with_plugin.extra_env["OCI_CONFIG_PROFILE"] = os.environ["GROK_BUILD_TEST_OCI_PROFILE"]
-    run = grok_with_plugin.ask(
+    run = ask_once_the_servers_have_connected(
+        grok_with_plugin,
         "Use the oci-api MCP server's run_oci_command tool to run 'iam region list'. Reply with the number of regions it returned.",
         driver,
         tmp_path,

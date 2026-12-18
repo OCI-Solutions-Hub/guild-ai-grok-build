@@ -45,7 +45,7 @@ answers `404 Entity with key <model> not found`.
 | Google Gemini (`google.gemini-2.5-pro`, `-flash`) | `chat_completions` | `Invalid JSON payload received. Unknown name "$schema"` | The endpoint passes Grok Build's tool definitions to Gemini as they are, and Gemini rejects JSON Schema keywords in them |
 | Meta Llama (`meta.llama-3.3-70b-instruct`, `llama-4-maverick`) | `chat_completions` | `Tool calling for this Llama model requires the first message to be a user message` | Grok Build sends a system message first and always sends its tools; the model answers a plain API call, but not Grok Build |
 | Cohere (`cohere.command-a-03-2025`) | `chat_completions` | `Unsupported OpenAI operation` | Cohere models are not served on this endpoint |
-| gpt-oss (`openai.gpt-oss-120b`) | `responses` | `reasoning_text is not supported` | Fails on the second turn, when the reasoning is sent back; use `chat_completions` |
+| gpt-oss (`openai.gpt-oss-120b`) | `responses` | `reasoning_text is not supported`, or `404 Authorization failed or requested resource not found` | Which one depends on the API key: the first comes on the second turn, when the reasoning is sent back, the other on the first request. Use `chat_completions` |
 | Grok (`xai.*`) | `responses` | `Non-OpenAI models require 'OpenAI-Project' or 'opc-conversation-store-id' header` | Use `chat_completions` |
 
 ## Models that work some of the time

@@ -70,7 +70,8 @@ KNOWN_FAILURES = [
     ("google.gemini-2.5-pro", "chat_completions", "Invalid JSON payload"),
     ("meta.llama-3.3-70b-instruct", "chat_completions", "first message to be a user message"),
     ("cohere.command-a-03-2025", "chat_completions", "Unsupported OpenAI operation"),
-    ("openai.gpt-oss-120b", "responses", "reasoning_text is not supported"),
+    # Which of the two depends on the API key: one fails on the second turn, the other on the first.
+    ("openai.gpt-oss-120b", "responses", ("reasoning_text is not supported", "Authorization failed or requested resource not found")),
     ("xai.grok-4.20-0309-non-reasoning", "responses", "OpenAI-Project"),
 ]
 
@@ -88,4 +89,5 @@ def test_a_known_failure_still_fails_the_way_the_documents_say(identifier, proto
     said = run.stdout + run.stderr
     if run.returncode == 0 and (tmp_path / "work" / "hello.py").is_file():
         pytest.fail(f"{identifier} on {protocol} works now. Add it to config/oci-models.toml and take it out of docs/models.md's failures.")
-    assert error in said, f"{identifier} on {protocol} fails, but not with {error!r}:\n{said[-1500:]}"
+    errors = (error,) if isinstance(error, str) else error
+    assert any(text in said for text in errors), f"{identifier} on {protocol} fails, but not with {error!r}:\n{said[-1500:]}"

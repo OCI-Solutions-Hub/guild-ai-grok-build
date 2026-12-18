@@ -16,7 +16,7 @@ import pytest
 
 from scripts import oci_models
 
-from .integration.conftest import Grok
+from .integration.conftest import Grok, Run
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -319,6 +319,35 @@ def test_a_failing_integration_test_cannot_print_the_key():
     """pytest prints the fixtures of a failed test. The one that holds the key must not show it."""
     shown = repr(Grok("grok", Path("home"), "sk-not-a-real-key", {"TOKEN": "not-a-real-token"}))
     assert "not-a-real" not in shown, shown
+
+
+def stream(*events: dict) -> Run:
+    return Run(0, "\n".join(json.dumps(event) for event in events), "")
+
+
+PRICE_LOOKUP = {
+    "type": "tool_call_update",
+    "status": "completed",
+    "rawOutput": {"type": "MCP", "server_name": "oci-pricing", "output": {"OkayOutput": "{}"}},
+}
+
+
+def test_an_answer_given_before_the_servers_connected_is_told_from_an_answer():
+    """Grok Build starts a turn without waiting for the MCP servers and has the model say so. The
+    integration tests ask such a prompt again, and only such a prompt."""
+    early = stream({"type": "text", "data": "The oci-pricing server is still connecting."})
+    assert early.began_before_the_servers_connected()
+
+    answered = stream(PRICE_LOOKUP, {"type": "text", "data": "B93113 costs 0.025 USD per OCPU hour."})
+    assert not answered.began_before_the_servers_connected()
+
+    # The model waited, called the tool and mentions the wait: that is an answer.
+    waited = stream(PRICE_LOOKUP, {"type": "text", "data": "The server was still connecting at first. B93113 costs 0.025 USD."})
+    assert not waited.began_before_the_servers_connected()
+
+    # No tool call and no word of a server: a model that answered from memory, which a test must see.
+    from_memory = stream({"type": "text", "data": "B93113 costs 0.03 USD per OCPU hour."})
+    assert not from_memory.began_before_the_servers_connected()
 
 
 def test_no_agent_tool_folder_is_in_the_repository():
