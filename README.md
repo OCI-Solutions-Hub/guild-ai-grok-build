@@ -235,7 +235,7 @@ permission prompts apply as well. Use a profile whose IAM policies fit the work.
 <summary><b>Is it in the Grok Build marketplaces?</b></summary>
 
 Submitted to both, listed in neither yet: the terminal's catalogue
-([xai-org/plugin-marketplace#2803](https://github.com/xai-org/plugin-marketplace/pull/2803))
+([xai-org/plugin-marketplace#2825](https://github.com/xai-org/plugin-marketplace/pull/2825))
 and the desktop app's marketplace. Until then it installs from this repository, as above.
 
 </details>
