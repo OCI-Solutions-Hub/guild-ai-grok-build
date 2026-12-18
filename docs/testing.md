@@ -81,6 +81,11 @@ A run makes about twenty short model sessions. The prompts are fixed and the che
 tool calls and files rather than wording, but a model can still take an unexpected path: read
 a failure before you rerun it.
 
+Grok Build does not hold a turn until the MCP servers have connected
+([plugin.md](plugin.md#install)). A test that needs a server asks again, up to three times,
+when the answer is that the server is still connecting and no tool was called; each time is
+a warning at the end of the run.
+
 ## What no test covers
 
 - The desktop app. Its manifest is checked against the published schema's rules in the unit
