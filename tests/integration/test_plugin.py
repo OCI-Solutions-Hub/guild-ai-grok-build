@@ -41,7 +41,14 @@ def started_by_hand(grok: Grok, command: list[str]) -> str:
     it: the reason, when `grok mcp doctor` only says that the handshake failed."""
     try:
         done = subprocess.run(
-            command, check=False, capture_output=True, text=True, env=grok.environment(), stdin=subprocess.DEVNULL, timeout=60
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            cwd=grok.home,  # where grok starts it: on Windows the drive decides what the server finds
+            env=grok.environment(),
+            stdin=subprocess.DEVNULL,
+            timeout=60,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return str(error)
@@ -72,7 +79,7 @@ def test_both_servers_start_and_offer_their_tools(grok_with_plugin, plugin_sourc
     pricing server does. That is what docs/plugin.md says; when the server starts there without
     the folder, this fails and the section can go."""
     declared = json.loads((plugin_source / ".mcp.json").read_text())["mcpServers"]
-    tmp_of_the_drive = Path(Path.cwd().anchor) / "tmp"
+    tmp_of_the_drive = Path(grok_with_plugin.home.anchor) / "tmp"
     if os.name != "nt" or tmp_of_the_drive.exists():
         wrong = unhealthy(grok_with_plugin, declared, {"oci-sdk": 5, "oci-pricing": 3})
         assert not wrong, "\n\n".join(wrong)
